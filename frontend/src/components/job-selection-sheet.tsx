@@ -1,9 +1,11 @@
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, View, KeyboardAvoidingView } from 'react-native';
+import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, View, KeyboardAvoidingView, useWindowDimensions } from 'react-native';
 import { Text } from '@/components/typography';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import { Fonts } from '@/constants/fonts';
+
+const AnimatedSafeAreaView = Animated.createAnimatedComponent(SafeAreaView);
 
 type Props = {
   title: string;
@@ -16,14 +18,28 @@ type Props = {
 };
 
 export default function JobSelectionSheet({ title, options = [], selected = [], multiple, onSelect, onClose, children }: Props) {
+  const [progress] = useState(() => new Animated.Value(0));
+  const { height } = useWindowDimensions();
+
+  useEffect(() => {
+    Animated.timing(progress, { toValue: 1, duration: 250, useNativeDriver: true }).start();
+  }, [progress]);
+
+  function close() {
+    Animated.timing(progress, { toValue: 0, duration: 250, useNativeDriver: true }).start(() => onClose());
+  }
+
   return (
-    <Modal transparent animationType="slide" onRequestClose={onClose}>
+    <Modal transparent animationType="none" onRequestClose={close}>
       <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close selection" onPress={onClose} />
-        <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.sheet}>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: progress }]} />
+        <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close selection" onPress={close} />
+        <AnimatedSafeAreaView edges={['bottom', 'left', 'right']} style={[styles.sheet, {
+          transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }) }],
+        }]}>
           <View style={styles.header}>
             <Text accessibilityRole="header" style={styles.title}>{title}</Text>
-            <Pressable accessibilityRole="button" onPress={onClose} style={styles.done}>
+            <Pressable accessibilityRole="button" onPress={close} style={styles.done}>
               <Text style={styles.doneLabel}>Done</Text>
             </Pressable>
           </View>
@@ -44,14 +60,15 @@ export default function JobSelectionSheet({ title, options = [], selected = [], 
               );
             })}
           </ScrollView>
-        </SafeAreaView>
+        </AnimatedSafeAreaView>
       </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0, 0, 0, 0.25)' },
+  overlay: { flex: 1, justifyContent: 'flex-end' },
+  backdrop: { backgroundColor: 'rgba(0, 0, 0, 0.25)' },
   sheet: { width: '100%', maxWidth: 520, maxHeight: '80%', alignSelf: 'center', backgroundColor: '#FFFFFF', borderTopLeftRadius: 20, borderTopRightRadius: 20 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 24, paddingRight: 12, paddingTop: 12 },
   title: { flex: 1, fontSize: 20, fontFamily: Fonts.medium, color: '#171717' },
