@@ -69,7 +69,7 @@ export function useAppointmentApi() {
  
   // date is "YYYY-MM-DD"
   const getAppointments = useCallback(
-    (date: string) => request<Appointment[]>(`/appointments?date=${date}`),
+    (date: string, days = 1) => request<Appointment[]>(`/appointments?date=${date}&days=${days}`),
     [request],
   );
  

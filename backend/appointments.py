@@ -8,7 +8,7 @@ from abc import ABC, abstractmethod
 from datetime import date, datetime, time, timedelta, timezone
  
 from bson import ObjectId
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, status
 from pymongo.asynchronous.database import AsyncDatabase
  
 from auth import CurrentUser
@@ -86,7 +86,7 @@ class IAppointmentService(ABC):
     async def create_appointment(self, team_id: str, data: AppointmentIn, user_id: str) -> Appointment: ...
  
     @abstractmethod
-    async def get_appointments(self, team_id: str, day: date) -> list[Appointment]: ...
+    async def get_appointments(self, team_id: str, day: date, days: int = 1) -> list[Appointment]: ...
  
     @abstractmethod
     async def get_appointment(self, team_id: str, appointment_id: str) -> Appointment: ...
@@ -104,9 +104,9 @@ class AppointmentService(IAppointmentService):
             raise HTTPException(status.HTTP_409_CONFLICT, detail="Worker already booked at that time")
         return await self.repository.insert(team_id, data, user_id)
  
-    async def get_appointments(self, team_id: str, day: date) -> list[Appointment]:
+    async def get_appointments(self, team_id: str, day: date, days: int = 1) -> list[Appointment]:
         start = datetime.combine(day, time.min)
-        return await self.repository.find_by_date_range(team_id, start, start + timedelta(days=1))
+        return await self.repository.find_by_date_range(team_id, start, start + timedelta(days=days))
  
     async def get_appointment(self, team_id: str, appointment_id: str) -> Appointment:
         appointment = await self.repository.get(team_id, appointment_id)
@@ -132,8 +132,8 @@ async def post_appointment(team_id: str, data: AppointmentIn, user_id: CurrentUs
  
  
 @router.get("", response_model=list[Appointment])
-async def list_appointments(team_id: str, date: date, user_id: CurrentUser, db: Database):
-    return await get_appointment_service(db).get_appointments(team_id, date)
+async def list_appointments(team_id: str, date: date, user_id: CurrentUser, db: Database, days: int = Query(1, ge=1, le=42)):
+    return await get_appointment_service(db).get_appointments(team_id, date, days)
  
  
 @router.get("/{appointment_id}", response_model=Appointment)

@@ -17,6 +17,7 @@ import {
 } from '@/lib/appointment-api';
 import { BORDER, Button, PURPLE, useTopPadding } from '@/components/schedule/ui';
 import { WeekCalendar } from '@/components/schedule/week-calendar';
+import { MonthPicker } from '@/components/schedule/month-picker';
  
 // Title colour and status icon for each appointment status
 const statusStyle = (status: AppointmentStatus) => {
@@ -40,6 +41,7 @@ export default function ScheduleScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionsVisible, setActionsVisible] = useState(false);
+  const [pickerVisible, setPickerVisible] = useState(false);
   const top = useTopPadding();
  
   const week = weekOf(selectedDate);
@@ -76,10 +78,13 @@ export default function ScheduleScreen() {
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: top }]}>
-        <Text style={styles.month}>
-          {selectedDate.toLocaleDateString('en-US', { month: 'long' })}{' '}
-          <Text style={{ color: PURPLE }}>{selectedDate.getFullYear()}</Text>
-        </Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Pick a date" onPress={() => setPickerVisible(true)} style={styles.monthButton}>
+          <Text style={styles.month}>
+            {selectedDate.toLocaleDateString('en-US', { month: 'long' })}{' '}
+            <Text style={{ color: PURPLE }}>{selectedDate.getFullYear()}</Text>
+          </Text>
+          <View style={styles.monthCaret}><Icon xml={icons.caret} size={14} /></View>
+        </Pressable>
  
         <WeekCalendar
           days={days}
@@ -152,6 +157,13 @@ export default function ScheduleScreen() {
           <Icon xml={icons.plus} size={20} />
         </Pressable>
       ) : null}
+      {pickerVisible ? (
+        <MonthPicker
+          selected={selectedDate}
+          onSelect={(day) => { setSelectedDate(day); setPickerVisible(false); }}
+          onClose={() => setPickerVisible(false)}
+        />
+      ) : null}
       <Modal transparent animationType="fade" visible={actionsVisible} onRequestClose={() => setActionsVisible(false)}>
         <View style={styles.overlay}>
           <Pressable accessibilityRole="button" accessibilityLabel="Close schedule actions" style={StyleSheet.absoluteFill} onPress={() => setActionsVisible(false)} />
@@ -185,7 +197,9 @@ const styles = StyleSheet.create({
   content: { paddingBottom: 120, maxWidth: 480, width: '100%', alignSelf: 'center' },
   error: { color: '#DD3636', fontSize: 14, textAlign: 'center', marginTop: 16, paddingHorizontal: 16 },
   loading: { color: 'rgba(0,0,0,0.4)', fontSize: 14, textAlign: 'center', marginTop: 48 },
-  month: { fontSize: 32, fontFamily: Fonts.bold, textAlign: 'center', color: '#000000', marginBottom: 32 },
+  monthButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 32 },
+  month: { fontSize: 32, fontFamily: Fonts.bold, textAlign: 'center', color: '#000000' },
+  monthCaret: { transform: [{ rotate: '90deg' }] },
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.3)', justifyContent: 'center', padding: 28 },
   popup: { width: '100%', maxWidth: 360, alignSelf: 'center', padding: 24, gap: 12, borderRadius: 16, backgroundColor: '#FFFFFF' },
   list: { marginTop: 24, paddingHorizontal: 16 },
