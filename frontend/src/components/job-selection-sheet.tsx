@@ -1,9 +1,10 @@
-import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, View, KeyboardAvoidingView, useWindowDimensions } from 'react-native';
+import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, View, KeyboardAvoidingView } from 'react-native';
 import { Text } from '@/components/typography';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { Fonts } from '@/constants/fonts';
+import { useSheetAnimation } from '@/hooks/use-sheet-animation';
 
 const AnimatedSafeAreaView = Animated.createAnimatedComponent(SafeAreaView);
 
@@ -18,25 +19,19 @@ type Props = {
 };
 
 export default function JobSelectionSheet({ title, options = [], selected = [], multiple, onSelect, onClose, children }: Props) {
-  const [progress] = useState(() => new Animated.Value(0));
-  const { height } = useWindowDimensions();
-
-  useEffect(() => {
-    Animated.timing(progress, { toValue: 1, duration: 250, useNativeDriver: true }).start();
-  }, [progress]);
+  const [open, setOpen] = useState(true);
+  const { onLayout, backdropStyle, sheetStyle } = useSheetAnimation(open, onClose);
 
   function close() {
-    Animated.timing(progress, { toValue: 0, duration: 250, useNativeDriver: true }).start(() => onClose());
+    setOpen(false);
   }
 
   return (
     <Modal transparent animationType="none" onRequestClose={close}>
       <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: progress }]} />
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]} />
         <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close selection" onPress={close} />
-        <AnimatedSafeAreaView edges={['bottom', 'left', 'right']} style={[styles.sheet, {
-          transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }) }],
-        }]}>
+        <AnimatedSafeAreaView edges={['bottom', 'left', 'right']} onLayout={onLayout} style={[styles.sheet, sheetStyle]}>
           <View style={styles.header}>
             <Text accessibilityRole="header" style={styles.title}>{title}</Text>
             <Pressable accessibilityRole="button" onPress={close} style={styles.done}>

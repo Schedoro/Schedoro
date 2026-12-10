@@ -1,14 +1,15 @@
 import { useAuth } from '@clerk/expo';
 import { Image } from 'expo-image';
 import { router, usePathname } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Animated, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useState } from 'react';
+import { Animated, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/typography';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Fonts } from '@/constants/fonts';
 
 import { useTeams } from '@/context/teams';
+import { useSheetAnimation } from '@/hooks/use-sheet-animation';
 
 const selectedColor = '#5E5EFD';
 const AnimatedSafeAreaView = Animated.createAnimatedComponent(SafeAreaView);
@@ -22,22 +23,10 @@ export default function MoreMenu({ visible, onClose }: { visible: boolean; onClo
   const pathname = usePathname();
   const [selected, setSelected] = useState<string>('Profile');
   const [presented, setPresented] = useState(visible);
-  const [progress] = useState(() => new Animated.Value(0));
-  const { height } = useWindowDimensions();
   const { resetTeams } = useTeams();
   const { signOut: endSession } = useAuth();
 
-  useEffect(() => {
-    const animation = Animated.timing(progress, {
-      toValue: visible ? 1 : 0,
-      duration: 250,
-      useNativeDriver: true,
-    });
-    animation.start(({ finished }) => {
-      if (finished && !visible) setPresented(false);
-    });
-    return () => animation.stop();
-  }, [visible, progress]);
+  const { onLayout, backdropStyle, sheetStyle } = useSheetAnimation(visible, () => setPresented(false));
 
   function selectItem(label: string) {
     setSelected(label);
@@ -61,11 +50,9 @@ export default function MoreMenu({ visible, onClose }: { visible: boolean; onClo
   return (
     <Modal visible={visible || presented} transparent animationType="none" onShow={() => setPresented(true)} onRequestClose={onClose}>
       <View style={styles.overlay}>
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: progress }]} />
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]} />
         <Pressable accessibilityRole="button" accessibilityLabel="Close More menu" onPress={onClose} style={StyleSheet.absoluteFill} />
-        <AnimatedSafeAreaView edges={['bottom', 'left', 'right']} style={[styles.safeArea, {
-          transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }) }],
-        }]}>
+        <AnimatedSafeAreaView edges={['bottom', 'left', 'right']} onLayout={onLayout} style={[styles.safeArea, sheetStyle]}>
           <View style={styles.sheet}>
             <Pressable accessibilityRole="button" accessibilityLabel="Close More menu" onPress={onClose} style={styles.handleButton}>
               <View style={styles.handle} />
