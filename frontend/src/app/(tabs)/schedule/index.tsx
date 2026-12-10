@@ -2,7 +2,7 @@ import { Fonts } from '@/constants/fonts';
  
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/typography';
  
 import { Icon, icons } from '@/components/schedule/icons';
@@ -18,6 +18,7 @@ import {
 import { BORDER, Button, PURPLE, useTopPadding } from '@/components/schedule/ui';
 import { WeekCalendar } from '@/components/schedule/week-calendar';
 import { MonthPicker } from '@/components/schedule/month-picker';
+import { useDialogAnimation } from '@/hooks/use-dialog-animation';
  
 // Title colour and status icon for each appointment status
 const statusStyle = (status: AppointmentStatus) => {
@@ -42,6 +43,7 @@ export default function ScheduleScreen() {
   const [error, setError] = useState<string | null>(null);
   const [actionsVisible, setActionsVisible] = useState(false);
   const [pickerVisible, setPickerVisible] = useState(false);
+  const actions = useDialogAnimation(actionsVisible);
   const top = useTopPadding();
  
   const week = weekOf(selectedDate);
@@ -164,10 +166,11 @@ export default function ScheduleScreen() {
           onClose={() => setPickerVisible(false)}
         />
       ) : null}
-      <Modal transparent animationType="fade" visible={actionsVisible} onRequestClose={() => setActionsVisible(false)}>
+      <Modal transparent animationType="none" visible={actions.mounted} onRequestClose={() => setActionsVisible(false)}>
         <View style={styles.overlay}>
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdrop, actions.backdropStyle]} />
           <Pressable accessibilityRole="button" accessibilityLabel="Close schedule actions" style={StyleSheet.absoluteFill} onPress={() => setActionsVisible(false)} />
-          <View style={styles.popup} accessibilityViewIsModal>
+          <Animated.View style={[styles.popup, actions.dialogStyle]} accessibilityViewIsModal>
             <Button
               icon={icons.magicWand}
               label="Generate schedule"
@@ -185,7 +188,7 @@ export default function ScheduleScreen() {
                 router.push({ pathname: '/schedule/create', params: { date: dateString } });
               }}
             />
-          </View>
+          </Animated.View>
         </View>
       </Modal>
     </View>
@@ -200,7 +203,8 @@ const styles = StyleSheet.create({
   monthButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 32 },
   month: { fontSize: 32, lineHeight: 40, fontFamily: Fonts.bold, letterSpacing: -0.8, color: '#000000', textAlign: 'center' },
   monthCaret: { transform: [{ rotate: '90deg' }] },
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.3)', justifyContent: 'center', padding: 28 },
+  overlay: { flex: 1, justifyContent: 'center', padding: 28 },
+  backdrop: { backgroundColor: 'rgba(0, 0, 0, 0.25)' },
   popup: { width: '100%', maxWidth: 360, alignSelf: 'center', padding: 24, gap: 12, borderRadius: 16, backgroundColor: '#FFFFFF' },
   list: { marginTop: 24, paddingHorizontal: 16 },
   row: { flexDirection: 'row', gap: 16, paddingVertical: 12 },

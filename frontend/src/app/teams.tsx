@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
-import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Animated, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text, TextInput } from '@/components/typography';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -10,10 +10,12 @@ import { useTeams } from '@/context/teams';
 import { errorMessage } from '@/lib/api';
 
 import { Fonts } from '@/constants/fonts';
+import { useDialogAnimation } from '@/hooks/use-dialog-animation';
 
 export default function TeamsScreen() {
   const { teams, status, error, refresh, selectTeam, createTeam } = useTeams();
   const [creating, setCreating] = useState(false);
+  const createDialog = useDialogAnimation(creating);
   const [name, setName] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -110,10 +112,11 @@ export default function TeamsScreen() {
         </ScrollView>
       </SafeAreaView>
 
-      <Modal visible={creating} transparent animationType="fade" onRequestClose={closeCreateTeam}>
+      <Modal visible={createDialog.mounted} transparent animationType="none" onRequestClose={closeCreateTeam}>
         <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdrop, createDialog.backdropStyle]} />
           <Pressable accessibilityRole="button" accessibilityLabel="Cancel creating team" onPress={closeCreateTeam} style={StyleSheet.absoluteFill} />
-          <View style={styles.dialog}>
+          <Animated.View style={[styles.dialog, createDialog.dialogStyle]}>
             <Text accessibilityRole="header" style={styles.dialogTitle}>Create team</Text>
             <TextInput
               accessibilityLabel="Team name, required"
@@ -135,7 +138,7 @@ export default function TeamsScreen() {
             <Pressable accessibilityRole="button" disabled={saving} onPress={closeCreateTeam} style={styles.cancelButton}>
               <Text style={styles.teamLabel}>Cancel</Text>
             </Pressable>
-          </View>
+          </Animated.View>
         </KeyboardAvoidingView>
       </Modal>
     </View>
@@ -158,7 +161,8 @@ const styles = StyleSheet.create({
   createButton: { minHeight: 44, borderRadius: 8, backgroundColor: '#171717', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 10 },
   createLabel: { fontSize: 16, lineHeight: 24, color: '#FFFFFF' },
   pressed: { opacity: 0.7 },
-  overlay: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.25)', justifyContent: 'center', alignItems: 'center', padding: 24 },
+  overlay: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
+  backdrop: { backgroundColor: 'rgba(0, 0, 0, 0.25)' },
   dialog: { width: '100%', maxWidth: 390, padding: 24, borderRadius: 16, backgroundColor: '#FFFFFF', gap: 16 },
   dialogTitle: { fontSize: 24, lineHeight: 30, fontFamily: Fonts.bold, color: '#171717' },
   input: { minHeight: 44, borderWidth: 1, borderColor: '#E5E5E5', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, color: '#171717' },

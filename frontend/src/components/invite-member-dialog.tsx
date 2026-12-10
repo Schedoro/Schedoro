@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Animated, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/components/typography';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -8,6 +8,7 @@ import { useProfile } from '@/context/profile';
 import { errorMessage } from '@/lib/api';
 
 import { Fonts } from '@/constants/fonts';
+import { useDialogAnimation } from '@/hooks/use-dialog-animation';
 
 type InvitationRole = 'worker' | 'manager';
 type Props = { onClose: () => void; onInvited: (email: string) => void };
@@ -26,11 +27,13 @@ export default function InviteMemberDialog({ onClose, onInvited }: Props) {
   const [role, setRole] = useState<InvitationRole>('worker');
   const [roleOpen, setRoleOpen] = useState(false);
   const [error, setError] = useState('');
+  const [open, setOpen] = useState(true);
+  const dialog = useDialogAnimation(open, onClose);
 
   function close() {
     if (saving) return;
     Keyboard.dismiss();
-    onClose();
+    setOpen(false);
   }
 
   async function invite() {
@@ -65,12 +68,13 @@ export default function InviteMemberDialog({ onClose, onInvited }: Props) {
   }
 
   return (
-    <Modal transparent animationType="fade" onRequestClose={close}>
+    <Modal transparent animationType="none" onRequestClose={close}>
       <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdrop, dialog.backdropStyle]} />
         <Pressable accessibilityRole="button" accessibilityLabel="Close invitation" onPress={close} style={StyleSheet.absoluteFill} />
         <SafeAreaView style={styles.safeArea}>
           <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-            <View style={styles.dialog}>
+            <Animated.View style={[styles.dialog, dialog.dialogStyle]}>
               <View style={styles.header}>
                 <Text accessibilityRole="header" style={styles.title}>Invite Member</Text>
                 <Pressable accessibilityRole="button" accessibilityLabel="Close invitation" onPress={close} style={styles.closeButton}>
@@ -142,7 +146,7 @@ export default function InviteMemberDialog({ onClose, onInvited }: Props) {
                   {saving ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text style={styles.inviteLabel}>Invite</Text>}
                 </Pressable>
               </View>
-            </View>
+            </Animated.View>
           </ScrollView>
         </SafeAreaView>
       </KeyboardAvoidingView>
@@ -151,7 +155,8 @@ export default function InviteMemberDialog({ onClose, onInvited }: Props) {
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.5)' },
+  overlay: { flex: 1 },
+  backdrop: { backgroundColor: 'rgba(0, 0, 0, 0.25)' },
   safeArea: { flex: 1, justifyContent: 'center' },
   scroll: { flexGrow: 0, flexShrink: 1 },
   scrollContent: { alignItems: 'center', padding: 16 },

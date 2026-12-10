@@ -1,12 +1,13 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Animated, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/typography';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { availabilitySummary, type WorkHours, weekdays } from '@/context/members';
 
 import { Fonts } from '@/constants/fonts';
+import { useDialogAnimation } from '@/hooks/use-dialog-animation';
 
 const dayNames: Record<string, string> = {
   Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday',
@@ -88,10 +89,12 @@ function AvailabilityEditor({ initial, description = 'Fill out your availability
   const [addError, setAddError] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [open, setOpen] = useState(true);
+  const dialog = useDialogAnimation(open, onClose);
   const changed = JSON.stringify(windows) !== JSON.stringify(sortWindows(initial));
 
   function close() {
-    if (!saving) onClose();
+    if (!saving) setOpen(false);
   }
 
   function remove(target: WorkHours) {
@@ -127,15 +130,16 @@ function AvailabilityEditor({ initial, description = 'Fill out your availability
     const message = await onSave(windows);
     setSaving(false);
     if (message) setError(message);
-    else onClose();
+    else setOpen(false);
   }
 
   return (
-    <Modal transparent animationType="fade" onRequestClose={close}>
+    <Modal transparent animationType="none" onRequestClose={close}>
       <View style={styles.overlay}>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdrop, dialog.backdropStyle]} />
         <Pressable accessibilityRole="button" accessibilityLabel="Close availability" onPress={close} style={StyleSheet.absoluteFill} />
         <SafeAreaView style={styles.safeArea}>
-          <View style={styles.dialog}>
+          <Animated.View style={[styles.dialog, dialog.dialogStyle]}>
             <View style={styles.header}>
               <Text accessibilityRole="header" style={styles.title}>Availability</Text>
               <Pressable accessibilityRole="button" accessibilityLabel="Close availability" onPress={close} hitSlop={13} style={styles.closeButton}>
@@ -227,7 +231,7 @@ function AvailabilityEditor({ initial, description = 'Fill out your availability
                 <Text style={[styles.buttonLabel, styles.lightLabel]}>{saving ? 'Saving…' : 'Save'}</Text>
               </Pressable>
             </View>
-          </View>
+          </Animated.View>
         </SafeAreaView>
       </View>
     </Modal>
@@ -240,7 +244,8 @@ const styles = StyleSheet.create({
   fieldValue: { flex: 1, fontSize: 16, lineHeight: 22, color: '#000000', letterSpacing: -0.3 },
   placeholder: { color: '#999999' },
   dots: { width: 18, height: 18 },
-  overlay: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.5)' },
+  overlay: { flex: 1 },
+  backdrop: { backgroundColor: 'rgba(0, 0, 0, 0.25)' },
   safeArea: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 16 },
   dialog: { width: '100%', maxWidth: 340, maxHeight: '90%', borderRadius: 8, borderWidth: 1, borderColor: '#E5E5E5', backgroundColor: '#FFFFFF', padding: 24 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
