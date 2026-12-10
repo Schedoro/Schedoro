@@ -1,8 +1,10 @@
 import { Fonts } from '@/constants/fonts';
  
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import JobSelectionSheet from '@/components/job-selection-sheet';
  
 import { Icon, icons } from '@/components/schedule/icons';
 import { statusLabels } from '@/components/schedule/schedule-data';
@@ -14,20 +16,40 @@ import { type Appointment, formatDate, formatDuration, formatTime, useAppointmen
 export default function AppointmentDetailsScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { getAppointment } = useAppointmentApi();
+  const { getAppointment, deleteAppointment } = useAppointmentApi();
   const { jobs } = useJobs();
   const { members } = useMembers();
   const [appt, setAppt] = useState<Appointment | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
  
-  useEffect(() => {
-    let stale = false;
-    getAppointment(id).then(
-      (a) => { if (!stale) setAppt(a); },
-      (e) => { if (!stale) setError(errorMessage(e)); },
-    );
-    return () => { stale = true; };
-  }, [getAppointment, id]);
+  // reload whenever the screen comes into view, so changes made on Edit show up
+  useFocusEffect(
+    useCallback(() => {
+      let stale = false;
+      getAppointment(id).then(
+        (a) => { if (!stale) setAppt(a); },
+        (e) => { if (!stale) setError(errorMessage(e)); },
+      );
+      return () => { stale = true; };
+    }, [getAppointment, id]),
+  );
+
+  async function confirmDelete() {
+    if (deleting) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await deleteAppointment(id);
+      setConfirming(false);
+      router.back(); // Schedule reloads when it comes back into view
+    } catch (e) {
+      setDeleteError(errorMessage(e));
+      setDeleting(false);
+    }
+  }
  
   if (!appt) {
     return (
@@ -65,7 +87,7 @@ export default function AppointmentDetailsScreen() {
         </View>
  
         <View style={styles.buttons}>
-          <Pressable onPress={() => router.back()} style={[styles.button, styles.delete]}>
+          <Pressable accessibilityRole="button" onPress={() => setConfirming(true)} style={[styles.button, styles.delete]}>
             <Icon xml={icons.trash} />
             <Text style={styles.deleteText}>Delete</Text>
           </Pressable>
@@ -77,6 +99,29 @@ export default function AppointmentDetailsScreen() {
           </Pressable>
         </View>
       </Body>
+
+      {confirming ? (
+        <JobSelectionSheet title="Delete appointment?" onClose={() => { if (!deleting) setConfirming(false); }}>
+          <Text style={styles.value}>
+            Delete {job?.title ?? 'this appointment'} on {formatDate(appt.start)}? This can’t be undone.
+          </Text>
+          {deleteError ? <Text accessibilityRole="alert" style={styles.error}>{deleteError}</Text> : null}
+          <View style={styles.buttons}>
+            <Pressable accessibilityRole="button" disabled={deleting} onPress={() => setConfirming(false)} style={[styles.button, styles.cancel]}>
+              <Text style={styles.cancelText}>Cancel</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: deleting, busy: deleting }}
+              disabled={deleting}
+              onPress={confirmDelete}
+              style={[styles.button, styles.confirmDelete, deleting && { opacity: 0.7 }]}>
+              {deleting ? <ActivityIndicator size="small" color="#FFFFFF" /> : null}
+              <Text style={styles.editText}>{deleting ? 'Deleting…' : 'Delete'}</Text>
+            </Pressable>
+          </View>
+        </JobSelectionSheet>
+      ) : null}
     </Screen>
   );
 }
@@ -109,6 +154,9 @@ const styles = StyleSheet.create({
   delete: { borderWidth: 2, borderColor: '#DD3636' },
   deleteText: { fontFamily: Fonts.regular, fontSize: 16, color: '#DD3636' },
   edit: { backgroundColor: '#171717' },
+  cancel: { borderWidth: 1, borderColor: '#E5E5E5' },
+  cancelText: { fontFamily: Fonts.regular, fontSize: 16, color: '#000000' },
+  confirmDelete: { backgroundColor: '#DD3636' },
   editText: { fontFamily: Fonts.regular, fontSize: 16, color: '#FAFAFA' },
 });
  

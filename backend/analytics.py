@@ -1,8 +1,4 @@
-"""Scheduling Analytics: worker utilization
 
-Layers: AnalyticsRouter (API)  ->  IAnalyticsService / AnalyticsService (app logic)
-        ->  UtilizationCalculator  +  AppointmentRepository / TeamMemberRepository (infra / MongoDB)
-"""
 
 from abc import ABC, abstractmethod
 from datetime import date, datetime, time, timedelta
@@ -27,8 +23,24 @@ class UtilizationMetric(BaseModel):
     utilizationPercent: float
 
 
+class DayCount(BaseModel):
+    date: date
+    appointments: int
+
+
+class ScheduleSummary(BaseModel):
+    
+
+    totalHours: float  # hours worked by everyone, e.g. this month
+    averageHoursPerWorker: float
+    appointmentCount: int
+    averageAppointmentHours: float
+    busiestDay: date | None
+    appointmentsPerDay: list[DayCount]
+
+
 class TeamMemberRepository:
-    """Reads the `team_members` collection (fields from the Domain Model: teamId, userId, name, maxWeeklyHours)."""
+    
 
     def __init__(self, db: AsyncDatabase):
         self.collection = db["team_members"]
@@ -38,7 +50,7 @@ class TeamMemberRepository:
 
 
 class UtilizationCalculator:
-    """Scheduled hours vs. available hours for each team member."""
+    
 
     def calculate(self, appointments: list[Appointment], team_members: list[dict], days: int) -> list[UtilizationMetric]:
         hours: dict[str, float] = {}
@@ -69,11 +81,43 @@ class UtilizationCalculator:
         return sorted(metrics, key=lambda m: m.utilizationPercent, reverse=True)
 
 
+class ScheduleSummaryCalculator:
+    
+
+    def calculate(self, appointments: list[Appointment], team_members: list[dict], start: date, end: date) -> ScheduleSummary:
+        active = [a for a in appointments if a.status != AppointmentStatus.Cancelled]
+        per_day = {start + timedelta(days=i): 0 for i in range((end - start).days + 1)}
+        total_hours = 0.0
+        appointment_hours = 0.0
+        workers = {m["userId"] for m in team_members}
+        for appt in active:
+            length = (appt.end - appt.start).total_seconds() / 3600
+            appointment_hours += length
+            total_hours += length * len(appt.assigneeIds)  # 2 workers on a 3h job = 6 hours worked
+            workers.update(appt.assigneeIds)
+            day = appt.start.date()
+            if day in per_day:
+                per_day[day] += 1
+        count = len(active)
+        busiest = max(per_day, key=per_day.get) if count else None
+        return ScheduleSummary(
+            totalHours=round(total_hours, 2),
+            averageHoursPerWorker=round(total_hours / len(workers), 2) if workers else 0,
+            appointmentCount=count,
+            averageAppointmentHours=round(appointment_hours / count, 2) if count else 0,
+            busiestDay=busiest,
+            appointmentsPerDay=[DayCount(date=d, appointments=n) for d, n in per_day.items()],
+        )
+
+
 class IAnalyticsService(ABC):
-    """Public interface of the Scheduling Analytics subsystem."""
+    
 
     @abstractmethod
     async def get_worker_utilization(self, team_id: str, start: date, end: date) -> list[UtilizationMetric]: ...
+
+    @abstractmethod
+    async def get_schedule_summary(self, team_id: str, start: date, end: date) -> ScheduleSummary: ...
 
 
 class AnalyticsService(IAnalyticsService):
@@ -82,38 +126,64 @@ class AnalyticsService(IAnalyticsService):
         appointments: AppointmentRepository,
         team_members: TeamMemberRepository,
         calculator: UtilizationCalculator,
+        summary_calculator: ScheduleSummaryCalculator | None = None,
     ):
         self.appointments = appointments
         self.team_members = team_members
         self.calculator = calculator
+        self.summary_calculator = summary_calculator or ScheduleSummaryCalculator()
 
-    async def get_worker_utilization(self, team_id: str, start: date, end: date) -> list[UtilizationMetric]:
-        """start and end are both included, e.g. Monday to Sunday."""
+    async def _load(self, team_id: str, start: date, end: date):
         if end < start:
             raise HTTPException(422, detail="end must be on or after start")
         range_start = datetime.combine(start, time.min)
         range_end = datetime.combine(end + timedelta(days=1), time.min)
         appointments = await self.appointments.find_by_date_range(team_id, range_start, range_end)
         team_members = await self.team_members.find_by_team(team_id)
+        return appointments, team_members
+
+    async def get_worker_utilization(self, team_id: str, start: date, end: date) -> list[UtilizationMetric]:
+        
+        appointments, team_members = await self._load(team_id, start, end)
         return self.calculator.calculate(appointments, team_members, (end - start).days + 1)
+
+    async def get_schedule_summary(self, team_id: str, start: date, end: date) -> ScheduleSummary:
+       
+        appointments, team_members = await self._load(team_id, start, end)
+        return self.summary_calculator.calculate(appointments, team_members, start, end)
 
 
 router = APIRouter(prefix="/teams/{team_id}/analytics", tags=["analytics"])
 
 
 def get_analytics_service(db: AsyncDatabase) -> IAnalyticsService:
-    """Wires the layers together (dependency injection)."""
-    return AnalyticsService(AppointmentRepository(db), TeamMemberRepository(db), UtilizationCalculator())
+    
+    return AnalyticsService(
+        AppointmentRepository(db), TeamMemberRepository(db), UtilizationCalculator(), ScheduleSummaryCalculator()
+    )
 
 
 @router.get("/utilization", response_model=list[UtilizationMetric])
 async def get_utilization(
     team_id: str, user_id: CurrentUser, db: Database, start: date | None = None, end: date | None = None
 ):
-    """Defaults to the current week (Monday to Sunday)."""
+    
     if start is None:
         today = date.today()
         start = today - timedelta(days=today.weekday())
     if end is None:
         end = start + timedelta(days=6)
     return await get_analytics_service(db).get_worker_utilization(team_id, start, end)
+
+
+@router.get("/summary", response_model=ScheduleSummary)
+async def get_summary(
+    team_id: str, user_id: CurrentUser, db: Database, start: date | None = None, end: date | None = None
+):
+    
+    if start is None:
+        start = date.today().replace(day=1)
+    if end is None:
+        next_month = (start.replace(day=28) + timedelta(days=4)).replace(day=1)
+        end = next_month - timedelta(days=1)
+    return await get_analytics_service(db).get_schedule_summary(team_id, start, end)

@@ -37,6 +37,7 @@ export function useTeamRequest() {
       } catch {
         throw new Error('Can’t reach the Schedoro server. Check your connection and try again.');
       }
+      if (res.status === 204) return undefined as T; // e.g. DELETE, no body
       if (res.ok) return res.json();
       if (res.status === 401) throw new Error('The server couldn’t verify your sign-in. Try signing out and back in.');
       let message = `Something went wrong on the server (error ${res.status}).`;
@@ -78,25 +79,51 @@ export function useAppointmentApi() {
     [request],
   );
  
-  return { createAppointment, getAppointments, getAppointment };
+  // Edit an Appointment. 409 "Worker already booked at that time" if it clashes with another appointment
+  const updateAppointment = useCallback(
+    (id: string, data: AppointmentInput) =>
+      request<Appointment>(`/appointments/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }),
+    [request],
+  );
+
+  const updateStatus = useCallback(
+    (id: string, status: AppointmentStatus) =>
+      request<Appointment>(`/appointments/${encodeURIComponent(id)}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      }),
+    [request],
+  );
+
+  const deleteAppointment = useCallback(
+    (id: string) => request<void>(`/appointments/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    [request],
+  );
+
+  return { createAppointment, getAppointments, getAppointment, updateAppointment, updateStatus, deleteAppointment };
 }
  
-// ---- date helpers ----
+
  
 const pad = (n: number) => String(n).padStart(2, '0');
  
-/** Date -> "YYYY-MM-DD" in local time */
+
 export function toDateString(date: Date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
  
-/** "2026-11-23T14:30:00" -> "02:30 PM" */
+
 export function formatTime(iso: string) {
   const [h, m] = iso.slice(11, 16).split(':').map(Number);
   return `${pad(h % 12 || 12)}:${pad(m)} ${h < 12 ? 'AM' : 'PM'}`;
 }
  
-/** minutes between two local ISO times -> "4h", "15m", "2h 30m" */
+
 export function formatDuration(start: string, end: string) {
   const minutes = Math.round((new Date(end).getTime() - new Date(start).getTime()) / 60000);
   const h = Math.floor(minutes / 60);
@@ -104,7 +131,7 @@ export function formatDuration(start: string, end: string) {
   return [h ? `${h}h` : '', m ? `${m}m` : ''].filter(Boolean).join(' ') || '0m';
 }
  
-/** "2026-11-23T10:00:00" -> "Monday, Nov 23, 2026" */
+
 export function formatDate(iso: string) {
   const [y, mo, d] = iso.slice(0, 10).split('-').map(Number);
   return new Date(y, mo - 1, d).toLocaleDateString('en-US', {

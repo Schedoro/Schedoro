@@ -8,31 +8,18 @@ import Svg, { Path } from 'react-native-svg';
 import { Fonts } from '@/constants/fonts';
 import { errorMessage } from '@/context/jobs';
 import { useMembers } from '@/context/members';
-import { type UtilizationMetric, useAnalyticsApi } from '@/lib/analytics-api';
+import { type ScheduleSummary, type UtilizationMetric, useAnalyticsApi } from '@/lib/analytics-api';
 import { toDateString } from '@/lib/appointment-api';
  
-// Sample data for the metrics that aren't built yet. Worker Utilization comes from the API.
-const sampleMetrics = [
-  { label: 'Avg Job Duration', value: '3.5h' },
-  { label: 'Avg Travel Time', value: '22 min' },
-  { label: 'Busiest Day', value: 'Wed' },
-];
- 
-const jobsPerDay = [
-  { day: 'Mon', jobs: 4 },
-  { day: 'Tue', jobs: 6 },
-  { day: 'Wed', jobs: 8 },
-  { day: 'Thu', jobs: 5 },
-  { day: 'Fri', jobs: 3 },
-];
+// Every metric now comes from the API (appointments). Travel time isn't built this term
+// (agreed with our supervisor), so its card is commented out below.
  
 const PURPLE = '#5E5EFD';
 const sliceColors = ['#5E5EFD', '#A5A5F7', '#DADAF0', '#7C7CF9', '#C2C2F4', '#3E3ED6'];
-const maxJobs = Math.max(...jobsPerDay.map((d) => d.jobs));
  
 type WorkerHours = { name: string; hours: number; color: string };
  
-// Build one pie slice path per worker (radius 50, centre 50,50)
+// i built one pie slice path per worker (radius 50, centre 50,50)
 function pieSlices(hoursPerWorker: WorkerHours[]) {
   const totalHours = hoursPerWorker.reduce((sum, w) => sum + w.hours, 0);
   let angle = -Math.PI / 2;
@@ -56,11 +43,32 @@ function thisWeek() {
   const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
   return { start: toDateString(monday), end: toDateString(sunday) };
 }
+
+// this month, 1st to last day
+function thisMonth() {
+  const today = new Date();
+  const first = new Date(today.getFullYear(), today.getMonth(), 1);
+  const last = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+  return { start: toDateString(first), end: toDateString(last) };
+}
+
+/** "2026-11-23" -> "Mon" */
+function weekday(day: string) {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short' });
+}
+
+/** 3.5 -> "3.5h", 0.25 -> "15m" */
+function hours(h: number) {
+  return h > 0 && h < 1 ? `${Math.round(h * 60)}m` : `${Math.round(h * 10) / 10}h`;
+}
  
 export default function AnalyticsScreen() {
-  const { getUtilization } = useAnalyticsApi();
+  const { getUtilization, getSummary } = useAnalyticsApi();
   const { members } = useMembers();
   const [utilization, setUtilization] = useState<UtilizationMetric[] | null>(null);
+  const [week, setWeek] = useState<ScheduleSummary | null>(null);
+  const [month, setMonth] = useState<ScheduleSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
  
   // loadMetrics: reload whenever the screen comes into view
@@ -68,12 +76,19 @@ export default function AnalyticsScreen() {
     useCallback(() => {
       let stale = false;
       const { start, end } = thisWeek();
-      getUtilization(start, end).then(
-        (list) => { if (!stale) { setUtilization(list); setError(null); } },
+      const m = thisMonth();
+      Promise.all([getUtilization(start, end), getSummary(start, end), getSummary(m.start, m.end)]).then(
+        ([list, weekSummary, monthSummary]) => {
+          if (stale) return;
+          setUtilization(list);
+          setWeek(weekSummary);
+          setMonth(monthSummary);
+          setError(null);
+        },
         (e) => { if (!stale) setError(errorMessage(e)); },
       );
       return () => { stale = true; };
-    }, [getUtilization]),
+    }, [getUtilization, getSummary]),
   );
  
   const nameOf = (m: UtilizationMetric) =>
@@ -83,8 +98,16 @@ export default function AnalyticsScreen() {
     : null;
   const metrics = [
     { label: 'Worker Utilization', value: utilization ? (average === null ? '–' : `${average}%`) : '…' },
-    ...sampleMetrics,
+    { label: 'Avg Appointment Length', value: week ? (week.appointmentCount ? hours(week.averageAppointmentHours) : '–') : '…' },
+    { label: 'Busiest Day', value: week ? (week.busiestDay ? weekday(week.busiestDay) : '–') : '…' },
+    { label: 'Appointments This Week', value: week ? String(week.appointmentCount) : '…' },
+    { label: 'Total Hours This Month', value: month ? hours(month.totalHours) : '…' },
+    { label: 'Avg Hours per Worker', value: month ? hours(month.averageHoursPerWorker) : '…' },
+    
+    
   ];
+  const perDay = week?.appointmentsPerDay ?? [];
+  const maxPerDay = Math.max(1, ...perDay.map((d) => d.appointments));
   const hoursPerWorker: WorkerHours[] = (utilization ?? [])
     .filter((m) => m.scheduledHours > 0)
     .map((m, i) => ({ name: nameOf(m), hours: m.scheduledHours, color: sliceColors[i % sliceColors.length] }));
@@ -93,7 +116,7 @@ export default function AnalyticsScreen() {
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title}>Analytics</Text>
-        <Text style={styles.subtitle}>Team scheduling performance · this week</Text>
+        <Text style={styles.subtitle}>Team scheduling performance · this week and this month</Text>
         {error ? <Text style={styles.error}>{error}</Text> : null}
  
         <View style={styles.grid}>
@@ -105,13 +128,15 @@ export default function AnalyticsScreen() {
           ))}
         </View>
  
-        <Text style={styles.sectionTitle}>Jobs per Day</Text>
+        <Text style={styles.sectionTitle}>Appointments per Day</Text>
         <View style={styles.chartBox}>
+          {week && week.appointmentCount === 0 ? <Text style={styles.legendText}>No appointments this week yet.</Text> : null}
           <View style={styles.barRow}>
-            {jobsPerDay.map((d) => (
-              <View key={d.day} style={styles.barColumn}>
-                <View style={[styles.bar, { height: (d.jobs / maxJobs) * 100 }]} />
-                <Text style={styles.barLabel}>{d.day}</Text>
+            {perDay.map((d) => (
+              <View key={d.date} style={styles.barColumn}>
+                <Text style={styles.barLabel}>{d.appointments || ''}</Text>
+                <View style={[styles.bar, { height: (d.appointments / maxPerDay) * 100 }]} />
+                <Text style={styles.barLabel}>{weekday(d.date)}</Text>
               </View>
             ))}
           </View>

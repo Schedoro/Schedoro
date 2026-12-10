@@ -34,7 +34,7 @@ class AvailabilityWindow(BaseModel):
 
 
 class JobIn(BaseModel):
-    """What the app sends to create or update a job."""
+    
 
     name: str = Field(min_length=1, max_length=100)
     description: str = Field(default="", max_length=1000)
@@ -45,7 +45,7 @@ class JobIn(BaseModel):
 
 
 class Job(JobIn):
-    """What the API returns."""
+    
 
     jobId: str
     teamId: str
@@ -58,7 +58,7 @@ class Role(str, Enum):
 
 
 class MemberIn(BaseModel):
-    """What the app sends to add or update a team member."""
+    
 
     fullName: str = Field(default="", max_length=100)  # empty until they join and set their name
     email: str = Field(pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$", max_length=254)
@@ -76,7 +76,7 @@ class MemberIn(BaseModel):
 
 
 class Member(MemberIn):
-    """What the API returns."""
+    
 
     memberId: str
     teamId: str
@@ -84,7 +84,7 @@ class Member(MemberIn):
 
 
 class TeamIn(BaseModel):
-    """What the app sends to create or rename a team."""
+    
 
     name: str = Field(min_length=1, max_length=80)
 
@@ -95,7 +95,7 @@ class TeamIn(BaseModel):
 
 
 class Team(TeamIn):
-    """What the API returns."""
+    
 
     teamId: str
     myRole: Role  # the signed-in user's role on this team
@@ -111,7 +111,7 @@ class AppointmentStatus(str, Enum):
 
 
 class AppointmentIn(BaseModel):
-    """What the app sends to create an appointment. Times are the team's local time."""
+    
 
     jobId: str = Field(min_length=1)
     assigneeIds: list[str] = Field(min_length=1)
@@ -120,8 +120,13 @@ class AppointmentIn(BaseModel):
     notes: str = Field(default="", max_length=1000)
 
 
+class AppointmentStatusUpdate(BaseModel):
+    
+    status: AppointmentStatus
+
+
 class Appointment(AppointmentIn):
-    """What the API returns."""
+   
 
     appointmentId: str
     teamId: str

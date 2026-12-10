@@ -2,7 +2,7 @@ import { useCallback } from 'react';
  
 import { useTeamRequest } from '@/lib/appointment-api';
  
-// shape from backend/analytics.py
+
 export type UtilizationMetric = {
   teamMemberId: string;
   name: string;
@@ -11,17 +11,33 @@ export type UtilizationMetric = {
   utilizationPercent: number;
 };
  
-/** AnalyticsApi from the Scheduling Analytics design. */
+
+export type ScheduleSummary = {
+  totalHours: number;
+  averageHoursPerWorker: number;
+  appointmentCount: number;
+  averageAppointmentHours: number;
+  busiestDay: string | null; // "YYYY-MM-DD"
+  appointmentsPerDay: { date: string; appointments: number }[];
+};
+
+
 export function useAnalyticsApi() {
   const request = useTeamRequest();
  
-  // start and end are "YYYY-MM-DD", both included
+  
   const getUtilization = useCallback(
     (start: string, end: string) =>
       request<UtilizationMetric[]>(`/analytics/utilization?start=${start}&end=${end}`),
     [request],
   );
  
-  return { getUtilization };
+  
+  const getSummary = useCallback(
+    (start: string, end: string) => request<ScheduleSummary>(`/analytics/summary?start=${start}&end=${end}`),
+    [request],
+  );
+
+  return { getUtilization, getSummary };
 }
  
