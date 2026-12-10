@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/components/typography';
+import BackButton from '@/components/back-button';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AvailabilityField } from '@/components/availability-editor';
@@ -81,9 +82,7 @@ export default function JobForm({ job }: { job?: Job }) {
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.content}>
           <View style={styles.header}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Back to jobs" onPress={goBack} style={styles.backButton}>
-              <Text aria-hidden style={styles.backArrow}>←</Text>
-            </Pressable>
+            <BackButton label="Back to jobs" onPress={goBack} />
             <Text accessibilityRole="header" style={styles.title}>{job ? 'Edit Job' : 'Create Job'}</Text>
           </View>
 
@@ -155,11 +154,9 @@ export default function JobForm({ job }: { job?: Job }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFFFF' },
-  content: { width: '100%', maxWidth: 473, alignSelf: 'center', paddingTop: 48, paddingBottom: 40 },
+  content: { width: '100%', maxWidth: 473, alignSelf: 'center', paddingTop: 12, paddingBottom: 40 },
   header: { minHeight: 44, justifyContent: 'center', marginBottom: 32, paddingHorizontal: 56 },
   title: { fontSize: 32, lineHeight: 40, fontFamily: Fonts.bold, letterSpacing: -0.8, color: '#000000', textAlign: 'center' },
-  backButton: { position: 'absolute', left: 12, top: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  backArrow: { fontSize: 28, lineHeight: 34, color: '#000000' },
   form: { paddingHorizontal: 38, gap: 12 },
   field: { gap: 6 },
   label: { fontSize: 16, lineHeight: 22, color: '#999999', letterSpacing: -0.3 },

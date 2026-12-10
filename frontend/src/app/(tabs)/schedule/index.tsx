@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
   error: { color: '#DD3636', fontSize: 14, textAlign: 'center', marginTop: 16, paddingHorizontal: 16 },
   loading: { color: 'rgba(0,0,0,0.4)', fontSize: 14, textAlign: 'center', marginTop: 48 },
   monthButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 32 },
-  month: { fontSize: 32, fontFamily: Fonts.bold, textAlign: 'center', color: '#000000' },
+  month: { fontSize: 32, lineHeight: 40, fontFamily: Fonts.bold, letterSpacing: -0.8, color: '#000000', textAlign: 'center' },
   monthCaret: { transform: [{ rotate: '90deg' }] },
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.3)', justifyContent: 'center', padding: 28 },
   popup: { width: '100%', maxWidth: 360, alignSelf: 'center', padding: 24, gap: 12, borderRadius: 16, backgroundColor: '#FFFFFF' },

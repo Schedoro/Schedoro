@@ -1,8 +1,9 @@
 import { useAuth } from '@clerk/expo';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/components/typography';
+import BackButton from '@/components/back-button';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import MemberDetailsScreen from '@/components/member-details-screen';
@@ -64,10 +65,10 @@ function AccountOnly({ loading }: { loading: boolean }) {
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={styles.header}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={goBack} style={styles.backButton}>
-            <Text aria-hidden style={styles.backArrow}>←</Text>
-          </Pressable>
-          <Text accessibilityRole="header" style={styles.title}>{profile.fullName || 'Profile'}</Text>
+          <View style={styles.titleRow}>
+            <BackButton onPress={goBack} />
+            <Text accessibilityRole="header" style={styles.title}>{profile.fullName || 'Profile'}</Text>
+          </View>
           <Text style={styles.email}>{profile.email}</Text>
         </View>
 
@@ -97,10 +98,9 @@ function AccountOnly({ loading }: { loading: boolean }) {
 // same header and fields as member-details-screen.tsx
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFFFF' },
-  header: { width: '100%', maxWidth: 473, alignSelf: 'center', paddingHorizontal: 40, paddingTop: 48, paddingBottom: 32, alignItems: 'center', gap: 12 },
-  backButton: { position: 'absolute', top: 48, left: 12, width: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
-  backArrow: { fontSize: 28, lineHeight: 34, color: '#000000' },
-  title: { fontSize: 32, lineHeight: 40, fontFamily: Fonts.bold, letterSpacing: -0.8, color: '#000000', textAlign: 'center', paddingHorizontal: 12 },
+  header: { width: '100%', maxWidth: 473, alignSelf: 'center', paddingHorizontal: 40, paddingTop: 12, paddingBottom: 32, alignItems: 'center', gap: 12 },
+  title: { fontSize: 32, lineHeight: 40, fontFamily: Fonts.bold, letterSpacing: -0.8, color: '#000000', textAlign: 'center' },
+  titleRow: { alignSelf: 'stretch', marginHorizontal: -40, paddingHorizontal: 56, minHeight: 44, justifyContent: 'center' },
   email: { fontSize: 16, lineHeight: 22, letterSpacing: -0.3, color: '#505050', textAlign: 'center' },
   content: { width: '100%', maxWidth: 473, alignSelf: 'center', paddingHorizontal: 40, gap: 12 },
   field: { gap: 6 },

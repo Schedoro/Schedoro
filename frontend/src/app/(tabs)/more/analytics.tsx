@@ -2,6 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/typography';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
  
 import { Fonts } from '@/constants/fonts';
@@ -89,83 +90,82 @@ export default function AnalyticsScreen() {
     .map((m, i) => ({ name: nameOf(m), hours: m.scheduledHours, color: sliceColors[i % sliceColors.length] }));
  
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.content}
-      contentInsetAdjustmentBehavior="automatic">
-      <Text style={styles.title}>Analytics</Text>
-      <Text style={styles.subtitle}>Team scheduling performance · this week</Text>
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.title}>Analytics</Text>
+        <Text style={styles.subtitle}>Team scheduling performance · this week</Text>
+        {error ? <Text style={styles.error}>{error}</Text> : null}
  
-      <View style={styles.grid}>
-        {metrics.map((m) => (
-          <View key={m.label} style={styles.card}>
-            <Text style={styles.cardLabel}>{m.label}</Text>
-            <Text style={styles.cardValue}>{m.value}</Text>
-          </View>
-        ))}
-      </View>
- 
-      <Text style={styles.sectionTitle}>Jobs per Day</Text>
-      <View style={styles.chartBox}>
-        <View style={styles.barRow}>
-          {jobsPerDay.map((d) => (
-            <View key={d.day} style={styles.barColumn}>
-              <View style={[styles.bar, { height: (d.jobs / maxJobs) * 100 }]} />
-              <Text style={styles.barLabel}>{d.day}</Text>
+        <View style={styles.grid}>
+          {metrics.map((m) => (
+            <View key={m.label} style={styles.card}>
+              <Text style={styles.cardLabel}>{m.label}</Text>
+              <Text style={styles.cardValue}>{m.value}</Text>
             </View>
           ))}
         </View>
-      </View>
  
-      <Text style={styles.sectionTitle}>Worker Utilization</Text>
-      <View style={styles.chartBox}>
-        {(utilization ?? []).length === 0 ? (
-          <Text style={styles.legendText}>{utilization ? 'No appointments this week yet.' : 'Loading…'}</Text>
-        ) : null}
-        {(utilization ?? []).map((m) => (
-          <View key={m.teamMemberId} style={styles.utilRow}>
-            <Text style={styles.legendText}>
-              {nameOf(m)} · {m.scheduledHours}h / {m.maxWeeklyHours}h
-            </Text>
-            <View style={styles.track}>
-              <View style={[styles.fill, { width: `${Math.min(m.utilizationPercent, 100)}%` }]} />
-            </View>
-            <Text style={styles.percent}>{m.utilizationPercent}%</Text>
-          </View>
-        ))}
-      </View>
- 
-      <Text style={styles.sectionTitle}>Hours per Worker</Text>
-      <View style={styles.chartBox}>
-        {hoursPerWorker.length === 0 ? <Text style={styles.legendText}>No hours scheduled this week yet.</Text> : null}
-        <View style={styles.pieRow}>
-          <Svg width={100} height={100} viewBox="0 0 100 100">
-            {pieSlices(hoursPerWorker).map((slice) => (
-              <Path key={slice.name} d={slice.d} fill={slice.color} />
-            ))}
-          </Svg>
-          <View style={styles.legend}>
-            {hoursPerWorker.map((w) => (
-              <View key={w.name} style={styles.legendRow}>
-                <View style={[styles.dot, { backgroundColor: w.color }]} />
-                <Text style={styles.legendText}>
-                  {w.name} {w.hours}h
-                </Text>
+        <Text style={styles.sectionTitle}>Jobs per Day</Text>
+        <View style={styles.chartBox}>
+          <View style={styles.barRow}>
+            {jobsPerDay.map((d) => (
+              <View key={d.day} style={styles.barColumn}>
+                <View style={[styles.bar, { height: (d.jobs / maxJobs) * 100 }]} />
+                <Text style={styles.barLabel}>{d.day}</Text>
               </View>
             ))}
           </View>
         </View>
-      </View>
-    </ScrollView>
+ 
+        <Text style={styles.sectionTitle}>Worker Utilization</Text>
+        <View style={styles.chartBox}>
+          {(utilization ?? []).length === 0 ? (
+            <Text style={styles.legendText}>{utilization ? 'No appointments this week yet.' : 'Loading…'}</Text>
+          ) : null}
+          {(utilization ?? []).map((m) => (
+            <View key={m.teamMemberId} style={styles.utilRow}>
+              <Text style={styles.legendText}>
+                {nameOf(m)} · {m.scheduledHours}h / {m.maxWeeklyHours}h
+              </Text>
+              <View style={styles.track}>
+                <View style={[styles.fill, { width: `${Math.min(m.utilizationPercent, 100)}%` }]} />
+              </View>
+              <Text style={styles.percent}>{m.utilizationPercent}%</Text>
+            </View>
+          ))}
+        </View>
+ 
+        <Text style={styles.sectionTitle}>Hours per Worker</Text>
+        <View style={styles.chartBox}>
+          {hoursPerWorker.length === 0 ? <Text style={styles.legendText}>No hours scheduled this week yet.</Text> : null}
+          <View style={styles.pieRow}>
+            <Svg width={100} height={100} viewBox="0 0 100 100">
+              {pieSlices(hoursPerWorker).map((slice) => (
+                <Path key={slice.name} d={slice.d} fill={slice.color} />
+              ))}
+            </Svg>
+            <View style={styles.legend}>
+              {hoursPerWorker.map((w) => (
+                <View key={w.name} style={styles.legendRow}>
+                  <View style={[styles.dot, { backgroundColor: w.color }]} />
+                  <Text style={styles.legendText}>
+                    {w.name} {w.hours}h
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
  
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFFFF' },
-  content: { padding: 20, paddingTop: 20, maxWidth: 480, width: '100%', alignSelf: 'center' },
-  title: { fontSize: 30, fontFamily: Fonts.bold, textAlign: 'center', color: '#000000' },
-  subtitle: { fontSize: 14, color: '#666666', textAlign: 'center', marginTop: 4, marginBottom: 24 },
+  content: { padding: 20, paddingTop: 12, maxWidth: 480, width: '100%', alignSelf: 'center' },
+  title: { fontSize: 32, lineHeight: 40, fontFamily: Fonts.bold, letterSpacing: -0.8, color: '#000000', textAlign: 'center' },
+  subtitle: { fontSize: 14, color: '#666666', textAlign: 'center', marginTop: 12, marginBottom: 24 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
   card: {
     width: '48%',

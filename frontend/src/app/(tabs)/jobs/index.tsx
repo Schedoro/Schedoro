@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFFFF' },
   list: { flex: 1 },
   content: { width: '100%', maxWidth: 473, alignSelf: 'center', paddingHorizontal: 40, paddingBottom: 32 },
-  heading: { paddingTop: 48, marginBottom: 30, alignItems: 'center', gap: 12 },
+  heading: { paddingTop: 12, marginBottom: 30, alignItems: 'center', gap: 12 },
   title: { fontSize: 32, lineHeight: 40, fontFamily: Fonts.bold, letterSpacing: -0.8, color: '#000000', textAlign: 'center' },
   description: { fontSize: 16, lineHeight: 22, color: '#505050', textAlign: 'center', letterSpacing: -0.4 },
   createButton: { minHeight: 44, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8, backgroundColor: '#171717' },

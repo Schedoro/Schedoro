@@ -4,6 +4,7 @@ import { type Href, router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/components/typography';
+import BackButton from '@/components/back-button';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import JobSelectionSheet from '@/components/job-selection-sheet';
@@ -147,10 +148,10 @@ export default function MemberDetailsScreen({ member, onRemoving, backTo = '/tea
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={styles.header}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={goBack} style={styles.backButton}>
-            <Text aria-hidden style={styles.backArrow}>←</Text>
-          </Pressable>
-          <Text accessibilityRole="header" style={styles.title}>{member.fullName || member.email}</Text>
+          <View style={styles.titleRow}>
+            <BackButton onPress={goBack} />
+            <Text accessibilityRole="header" style={styles.title}>{member.fullName || member.email}</Text>
+          </View>
           <Text style={styles.email}>{member.fullName ? member.email : 'Invited, hasn’t joined yet'}</Text>
         </View>
 
@@ -262,11 +263,10 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFFFF' },
   scroll: { flex: 1 },
   content: { width: '100%', maxWidth: 473, alignSelf: 'center', paddingBottom: 24 },
-  header: { flexShrink: 0, width: '100%', maxWidth: 473, alignSelf: 'center', paddingHorizontal: 40, paddingTop: 48, paddingBottom: 32, alignItems: 'center', gap: 12, backgroundColor: '#FFFFFF' },
-  title: { fontSize: 32, lineHeight: 40, fontFamily: Fonts.bold, letterSpacing: -0.8, color: '#000000', textAlign: 'center', paddingHorizontal: 12 },
+  header: { flexShrink: 0, width: '100%', maxWidth: 473, alignSelf: 'center', paddingHorizontal: 40, paddingTop: 12, paddingBottom: 32, alignItems: 'center', gap: 12, backgroundColor: '#FFFFFF' },
+  title: { fontSize: 32, lineHeight: 40, fontFamily: Fonts.bold, letterSpacing: -0.8, color: '#000000', textAlign: 'center' },
+  titleRow: { alignSelf: 'stretch', marginHorizontal: -40, paddingHorizontal: 56, minHeight: 44, justifyContent: 'center' },
   email: { fontSize: 16, lineHeight: 22, letterSpacing: -0.3, color: '#505050', textAlign: 'center' },
-  backButton: { position: 'absolute', top: 48, left: 12, width: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
-  backArrow: { fontSize: 28, lineHeight: 34, color: '#000000' },
   form: { paddingHorizontal: 40, gap: 12 },
   field: { gap: 6 },
   label: { fontSize: 16, lineHeight: 20, letterSpacing: -0.3, color: '#999999' },

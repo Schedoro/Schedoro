@@ -7,15 +7,15 @@ import { Text, TextInput } from '@/components/typography';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import BackButton from '@/components/back-button';
 import { Icon, icons } from './icons';
 
 export const PURPLE = '#5E5EFD';
 export const DARK = '#171717';
 export const BORDER = '#E5E5E5';
 
-// margin above the page title to allow space for phone's status bar
 export function useTopPadding() {
-  return Math.max(useSafeAreaInsets().top + 12, 48);
+  return useSafeAreaInsets().top + 12;
 }
 
 export function Screen({ children }: { children: ReactNode }) {
@@ -30,9 +30,7 @@ export function ScreenHeader({ title }: { title: string }) {
   const router = useRouter();
   return (
     <View style={styles.header}>
-      <Pressable onPress={() => router.back()} style={styles.back} hitSlop={8}>
-        <Icon xml={icons.arrowLeft} width={40} height={38} />
-      </Pressable>
+      <BackButton onPress={() => router.back()} />
       <Text style={styles.title}>{title}</Text>
     </View>
   );
@@ -107,8 +105,7 @@ export function Checkbox({ checked }: { checked: boolean }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFFFF' },
   content: { paddingBottom: 32, maxWidth: 480, width: '100%', alignSelf: 'center' },
-  header: { alignItems: 'center', marginBottom: 32 },
-  back: { position: 'absolute', left: 10, top: 1 },
+  header: { minHeight: 44, justifyContent: 'center', marginBottom: 32, paddingHorizontal: 56 },
   title: { fontSize: 28, fontFamily: Fonts.bold, color: '#000000', textAlign: 'center' },
   body: { paddingHorizontal: 38, gap: 24 },
   field: { gap: 6 },

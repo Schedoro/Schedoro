@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/typography';
+import BackButton from '@/components/back-button';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { describeWindow, sortWindows } from '@/components/availability-editor';
@@ -75,9 +76,7 @@ export default function JobDetailsScreen() {
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Back to jobs" onPress={goBack} style={styles.backButton}>
-            <Text aria-hidden style={styles.backArrow}>←</Text>
-          </Pressable>
+          <BackButton label="Back to jobs" onPress={goBack} />
           <Text accessibilityRole="header" style={styles.title}>Job Details</Text>
         </View>
 
@@ -145,11 +144,9 @@ export default function JobDetailsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFFFF' },
-  content: { width: '100%', maxWidth: 473, alignSelf: 'center', paddingTop: 48, paddingBottom: 40 },
+  content: { width: '100%', maxWidth: 473, alignSelf: 'center', paddingTop: 12, paddingBottom: 40 },
   header: { minHeight: 44, justifyContent: 'center', marginBottom: 40, paddingHorizontal: 56 },
   title: { fontSize: 32, lineHeight: 40, fontFamily: Fonts.bold, letterSpacing: -0.8, color: '#000000', textAlign: 'center' },
-  backButton: { position: 'absolute', left: 12, top: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  backArrow: { fontSize: 28, lineHeight: 34, color: '#000000' },
   body: { paddingHorizontal: 38 },
   summary: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 24 },
   iconBackground: { width: 48, height: 48, borderRadius: 8, backgroundColor: '#EEEEEE', alignItems: 'center', justifyContent: 'center' },

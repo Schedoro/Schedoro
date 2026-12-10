@@ -135,7 +135,7 @@ export default function TeamScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFFFF' },
-  content: { width: '100%', maxWidth: 473, alignSelf: 'center', paddingHorizontal: 40, paddingTop: 48, paddingBottom: 32 },
+  content: { width: '100%', maxWidth: 473, alignSelf: 'center', paddingHorizontal: 40, paddingTop: 12, paddingBottom: 32 },
   heading: { alignItems: 'center', gap: 12, marginBottom: 32 },
   title: { fontSize: 32, lineHeight: 40, fontFamily: Fonts.bold, letterSpacing: -0.8, color: '#000000', textAlign: 'center' },
   description: { fontSize: 16, lineHeight: 22, letterSpacing: -0.4, color: '#505050', textAlign: 'center' },
