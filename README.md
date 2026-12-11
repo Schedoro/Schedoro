@@ -22,7 +22,7 @@ On Windows:
 
 ```powershell
 .venv\Scripts\python.exe -m pip install -r requirements.txt
-.venv\Scripts\python.exe -m uvicorn main:app --reload
+.venv\Scripts\python.exe -m uvicorn main:app --reload --host 0.0.0.0
 ```
 
 On macOS/Linux, use `.venv/bin/python` instead.
