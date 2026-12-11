@@ -23,7 +23,10 @@ export default function MoreMenu({ visible, onClose }: { visible: boolean; onClo
   const pathname = usePathname();
   const [selected, setSelected] = useState<string>('Profile');
   const [presented, setPresented] = useState(visible);
-  const { resetTeams } = useTeams();
+  const { resetTeams, selectedTeam, teams } = useTeams();
+  // analytics is for owners and managers, the server turns workers away
+  const isWorker = (selectedTeam ?? teams[0])?.myRole === 'worker';
+  const visibleItems = items.filter((item) => !(isWorker && item.label === 'Analytics'));
   const { signOut: endSession } = useAuth();
 
   const { onLayout, backdropStyle, sheetStyle } = useSheetAnimation(visible, () => setPresented(false));
@@ -59,7 +62,7 @@ export default function MoreMenu({ visible, onClose }: { visible: boolean; onClo
             </Pressable>
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
               <Text accessibilityRole="header" style={styles.title}>More</Text>
-              {items.map(({ label, icon }) => {
+              {visibleItems.map(({ label, icon }) => {
                 const isSelected = selected === label;
                 const color = isSelected ? selectedColor : '#000000';
                 return (

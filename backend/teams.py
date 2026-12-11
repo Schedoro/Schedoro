@@ -9,6 +9,7 @@ there as its owner with their Clerk userId, and "my teams" is every team with a 
 from typing import NoReturn
 
 import logging
+import time
 
 from bson import ObjectId
 from fastapi import APIRouter, HTTPException, status
@@ -71,10 +72,14 @@ class TeamService:
 
     async def my_teams(self, user_id: str) -> list[Team]:
         # anyone invited by email joins those teams the first time they sign in and load this list
+        started = time.perf_counter()
         profile = await clerk_profile(user_id)
+        clerk_ms = (time.perf_counter() - started) * 1000
         linked = await self.members.link_account(user_id, profile.verified_emails, profile.name)
         roles = await self.members.roles_for_user(user_id)
-        logger.info("teams for %s: verified emails %s, newly linked %d, on %d teams", user_id, profile.verified_emails, linked, len(roles))
+        # clerk is the slow part, so time it separately from mongo
+        logger.info("teams for %s: verified emails %s, newly linked %d, on %d teams (clerk %.0fms, total %.0fms)",
+                    user_id, profile.verified_emails, linked, len(roles), clerk_ms, (time.perf_counter() - started) * 1000)
         names = await self.teams.names(list(roles))
         return [Team(teamId=team_id, name=name, myRole=roles[team_id]) for team_id, name in names.items()]
 

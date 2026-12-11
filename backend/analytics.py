@@ -10,6 +10,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 from appointments import AppointmentRepository
 from auth import CurrentUser
 from db import Database
+from members import MANAGERS, require_role
 from models import Appointment, AppointmentStatus
 
 DEFAULT_MAX_WEEKLY_HOURS = 40  # used when a team member has no maxWeeklyHours set yet
@@ -167,7 +168,8 @@ def get_analytics_service(db: AsyncDatabase) -> IAnalyticsService:
 async def get_utilization(
     team_id: str, user_id: CurrentUser, db: Database, start: date | None = None, end: date | None = None
 ):
-    
+    """Defaults to the current week (Monday to Sunday). Owners and managers only."""
+    await require_role(db, team_id, user_id, *MANAGERS)
     if start is None:
         today = date.today()
         start = today - timedelta(days=today.weekday())

@@ -10,6 +10,7 @@ from pymongo.asynchronous.database import AsyncDatabase
  
 from auth import CurrentUser
 from db import Database
+from members import MANAGERS, require_role
 from models import Appointment, AppointmentIn, AppointmentStatus, AppointmentStatusUpdate
  
  
@@ -202,16 +203,19 @@ def get_appointment_service(db: AsyncDatabase) -> IAppointmentService:
  
 @router.post("", response_model=Appointment, status_code=status.HTTP_201_CREATED)
 async def post_appointment(team_id: str, data: AppointmentIn, user_id: CurrentUser, db: Database):
+    await require_role(db, team_id, user_id, *MANAGERS)
     return await get_appointment_service(db).create_appointment(team_id, data, user_id)
  
  
 @router.get("", response_model=list[Appointment])
 async def list_appointments(team_id: str, date: date, user_id: CurrentUser, db: Database, days: int = Query(1, ge=1, le=42)):
+    await require_role(db, team_id, user_id)
     return await get_appointment_service(db).get_appointments(team_id, date, days)
  
  
 @router.get("/{appointment_id}", response_model=Appointment)
 async def get_appointment(team_id: str, appointment_id: str, user_id: CurrentUser, db: Database):
+    await require_role(db, team_id, user_id)
     return await get_appointment_service(db).get_appointment(team_id, appointment_id)
  
 

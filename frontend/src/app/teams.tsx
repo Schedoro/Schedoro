@@ -7,6 +7,7 @@ import { Text, TextInput } from '@/components/typography';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useTeams } from '@/context/teams';
+import RequestLog from '@/components/request-log';
 import { errorMessage } from '@/lib/api';
 
 import { Fonts } from '@/constants/fonts';
@@ -86,6 +87,7 @@ export default function TeamsScreen() {
               {status === 'error' && (
                 <View accessibilityRole="alert" style={styles.errorBox}>
                   <Text style={styles.errorText}>{error}</Text>
+                  <RequestLog />
                   <Pressable accessibilityRole="button" disabled={retrying} onPress={retry} style={({ pressed }) => [styles.retryButton, (pressed || retrying) && styles.pressed]}>
                     <Text style={styles.retryLabel}>{retrying ? 'Trying again…' : 'Try again'}</Text>
                   </Pressable>
