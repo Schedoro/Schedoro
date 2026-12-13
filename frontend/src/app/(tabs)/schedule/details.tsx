@@ -3,7 +3,7 @@ import { Fonts } from '@/constants/fonts';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-
+ 
 import JobSelectionSheet from '@/components/job-selection-sheet';
  
 import { Icon, icons } from '@/components/schedule/icons';
@@ -11,6 +11,7 @@ import { statusLabels } from '@/components/schedule/schedule-data';
 import { Body, Screen, ScreenHeader } from '@/components/schedule/ui';
 import { errorMessage, useJobs } from '@/context/jobs';
 import { useMembers } from '@/context/members';
+import { useTeams } from '@/context/teams';
 import { type Appointment, formatDate, formatDuration, formatTime, useAppointmentApi } from '@/lib/appointment-api';
  
 export default function AppointmentDetailsScreen() {
@@ -19,6 +20,8 @@ export default function AppointmentDetailsScreen() {
   const { getAppointment, deleteAppointment } = useAppointmentApi();
   const { jobs } = useJobs();
   const { members } = useMembers();
+  const { selectedTeam } = useTeams();
+  const canManage = selectedTeam?.myRole === 'owner' || selectedTeam?.myRole === 'manager'; // workers can only view
   const [appt, setAppt] = useState<Appointment | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -36,7 +39,7 @@ export default function AppointmentDetailsScreen() {
       return () => { stale = true; };
     }, [getAppointment, id]),
   );
-
+ 
   async function confirmDelete() {
     if (deleting) return;
     setDeleting(true);
@@ -86,6 +89,7 @@ export default function AppointmentDetailsScreen() {
           <Detail label="Status" value={statusLabels[appt.status]} />
         </View>
  
+        {canManage ? (
         <View style={styles.buttons}>
           <Pressable accessibilityRole="button" onPress={() => setConfirming(true)} style={[styles.button, styles.delete]}>
             <Icon xml={icons.trash} />
@@ -98,8 +102,9 @@ export default function AppointmentDetailsScreen() {
             <Text style={styles.editText}>Edit</Text>
           </Pressable>
         </View>
+        ) : null}
       </Body>
-
+ 
       {confirming ? (
         <JobSelectionSheet title="Delete appointment?" onClose={() => { if (!deleting) setConfirming(false); }}>
           <Text style={styles.value}>
