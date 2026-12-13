@@ -1,4 +1,4 @@
-
+ 
  
 from abc import ABC, abstractmethod
 from datetime import date, datetime, time, timedelta, timezone
@@ -57,7 +57,7 @@ class AppointmentRepository:
             return None
         doc = await self.collection.find_one({"_id": ObjectId(appointment_id), "teamId": team_id})
         return _to_appointment(doc) if doc else None
-
+ 
     async def update(self, team_id: str, appointment_id: str, appointment: AppointmentIn) -> Appointment | None:
         """Replaces the editable fields (job, workers, start, end, notes). Status is left as it is."""
         if not ObjectId.is_valid(appointment_id):
@@ -68,7 +68,7 @@ class AppointmentRepository:
             return_document=ReturnDocument.AFTER,
         )
         return _to_appointment(doc) if doc else None
-
+ 
     async def update_status(
         self, team_id: str, appointment_id: str, new_status: AppointmentStatus, user_id: str
     ) -> Appointment | None:
@@ -84,7 +84,7 @@ class AppointmentRepository:
             return_document=ReturnDocument.AFTER,
         )
         return _to_appointment(doc) if doc else None
-
+ 
     async def delete(self, team_id: str, appointment_id: str) -> bool:
         """True if an appointment was deleted."""
         if not ObjectId.is_valid(appointment_id):
@@ -127,15 +127,15 @@ class IAppointmentService(ABC):
  
     @abstractmethod
     async def get_appointment(self, team_id: str, appointment_id: str) -> Appointment: ...
-
+ 
     @abstractmethod
     async def update_appointment(self, team_id: str, appointment_id: str, data: AppointmentIn) -> Appointment: ...
-
+ 
     @abstractmethod
     async def update_status(
         self, team_id: str, appointment_id: str, new_status: AppointmentStatus, user_id: str
     ) -> Appointment: ...
-
+ 
     @abstractmethod
     async def delete_appointment(self, team_id: str, appointment_id: str) -> None: ...
  
@@ -161,7 +161,7 @@ class AppointmentService(IAppointmentService):
         if appointment is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Appointment not found")
         return appointment
-
+ 
     async def update_appointment(self, team_id: str, appointment_id: str, data: AppointmentIn) -> Appointment:
         
         await self.get_appointment(team_id, appointment_id)  # 404 if it doesn't exist
@@ -175,7 +175,7 @@ class AppointmentService(IAppointmentService):
         if updated is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Appointment not found")
         return updated
-
+ 
     async def update_status(
         self, team_id: str, appointment_id: str, new_status: AppointmentStatus, user_id: str
     ) -> Appointment:
@@ -184,13 +184,11 @@ class AppointmentService(IAppointmentService):
         if updated is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Appointment not found")
         return updated
-
+ 
     async def delete_appointment(self, team_id: str, appointment_id: str) -> None:
         if not await self.repository.delete(team_id, appointment_id):
             raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Appointment not found")
  
- 
-# TODO: once teams are in MongoDB, check that user_id is a manager/owner of team_id
  
 router = APIRouter(prefix="/teams/{team_id}/appointments", tags=["appointments"])
  
@@ -218,20 +216,24 @@ async def get_appointment(team_id: str, appointment_id: str, user_id: CurrentUse
     await require_role(db, team_id, user_id)
     return await get_appointment_service(db).get_appointment(team_id, appointment_id)
  
-
-
+ 
+ 
 @router.put("/{appointment_id}", response_model=Appointment)
 async def put_appointment(team_id: str, appointment_id: str, data: AppointmentIn, user_id: CurrentUser, db: Database):
+    await require_role(db, team_id, user_id, *MANAGERS)
     return await get_appointment_service(db).update_appointment(team_id, appointment_id, data)
-
-
+ 
+ 
 @router.patch("/{appointment_id}/status", response_model=Appointment)
 async def patch_appointment_status(
     team_id: str, appointment_id: str, data: AppointmentStatusUpdate, user_id: CurrentUser, db: Database
 ):
+    await require_role(db, team_id, user_id)  # any member of the team (workers update their own job status)
     return await get_appointment_service(db).update_status(team_id, appointment_id, data.status, user_id)
-
-
+ 
+ 
 @router.delete("/{appointment_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_appointment(team_id: str, appointment_id: str, user_id: CurrentUser, db: Database):
+    await require_role(db, team_id, user_id, *MANAGERS)
     await get_appointment_service(db).delete_appointment(team_id, appointment_id)
+ 
