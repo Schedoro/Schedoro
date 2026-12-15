@@ -5,6 +5,7 @@ import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 
+import LoadingScreen from '@/components/loading-screen';
 import { Fonts, productSansFonts } from '@/constants/fonts';
 import { ProfileProvider } from '@/context/profile';
 import { TeamsProvider } from '@/context/teams';
@@ -43,17 +44,19 @@ function RootNavigator() {
   const ready = (fontsLoaded || !!fontError) && authLoaded;
   const signedIn = !!isSignedIn;
 
+  // swap the plain native splash for our loading screen right away
   useEffect(() => {
-    if (ready) {
-      SplashScreen.hide();
-    }
+    SplashScreen.hide();
+  }, []);
+
+  useEffect(() => {
     if (fontError) {
       console.error('Failed to load Product Sans fonts:', fontError);
     }
-  }, [ready, fontError]);
+  }, [fontError]);
 
   if (!ready) {
-    return null;
+    return <LoadingScreen />;
   }
 
   return (

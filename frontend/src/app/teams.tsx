@@ -7,6 +7,7 @@ import { Text, TextInput } from '@/components/typography';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useTeams } from '@/context/teams';
+import LoadingScreen from '@/components/loading-screen';
 import RequestLog from '@/components/request-log';
 import { errorMessage } from '@/lib/api';
 
@@ -23,8 +24,11 @@ export default function TeamsScreen() {
   const [createError, setCreateError] = useState('');
   const [retrying, setRetrying] = useState(false);
   const { width } = useWindowDimensions();
-  const artworkWidth = Math.min(343, width - 40);
+  const noTeams = status === 'ready' && !teams.length;
+  // no teams view uses a smaller, mirrored artwork (Figma "Teams" empty state)
+  const artworkWidth = noTeams ? Math.min(289.45, width - 40) : Math.min(343, width - 40);
   const artworkHeight = artworkWidth * (474 / 343);
+  const artworkBottom = noTeams ? -artworkHeight * (263 / 400) : -(artworkHeight * 2) / 3 + 5;
 
   function enterTeam(id: string) {
     selectTeam(id);
@@ -66,6 +70,9 @@ export default function TeamsScreen() {
     }
   }
 
+  // first load only, pull to refresh keeps the list on screen
+  if (status === 'loading' && !teams.length && !retrying) return <LoadingScreen label="Loading your teams" />;
+
   return (
     <View style={styles.screen}>
       <StatusBar style="dark" />
@@ -74,39 +81,42 @@ export default function TeamsScreen() {
         tintColor="rgba(94, 94, 253, 0.10)"
         pointerEvents="none"
         accessible={false}
-        style={[styles.artwork, { width: artworkWidth, height: artworkHeight, bottom: -(artworkHeight * 2) / 3 + 5 }]}
+        style={[styles.artwork, { width: artworkWidth, height: artworkHeight, bottom: artworkBottom }, noTeams && styles.mirrored]}
       />
       <SafeAreaView style={styles.safeArea}>
         {/* pull down to check for teams you were just invited to */}
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={retrying} onRefresh={retry} />}>
           <View style={styles.form}>
             <Text accessibilityRole="header" style={styles.title}>Teams</Text>
-            <Text style={styles.description}>Create a team or join one via email invite link.</Text>
-            <View style={styles.teams}>
-              {status === 'loading' && <ActivityIndicator accessibilityLabel="Loading your teams" color="#171717" />}
-              {status === 'error' && (
-                <View accessibilityRole="alert" style={styles.errorBox}>
-                  <Text style={styles.errorText}>{error}</Text>
-                  <RequestLog />
-                  <Pressable accessibilityRole="button" disabled={retrying} onPress={retry} style={({ pressed }) => [styles.retryButton, (pressed || retrying) && styles.pressed]}>
-                    <Text style={styles.retryLabel}>{retrying ? 'Trying again…' : 'Try again'}</Text>
+            <Text style={styles.description}>
+              {noTeams ? 'Create a new team, or join an existing team by receiving an emailed invite link.' : 'Create a team or join one via email invite link.'}
+            </Text>
+            {!noTeams && (
+              <View style={styles.teams}>
+                {status === 'loading' && <ActivityIndicator accessibilityLabel="Loading your teams" color="#171717" />}
+                {status === 'error' && (
+                  <View accessibilityRole="alert" style={styles.errorBox}>
+                    <Text style={styles.errorText}>{error}</Text>
+                    <RequestLog />
+                    <Pressable accessibilityRole="button" disabled={retrying} onPress={retry} style={({ pressed }) => [styles.retryButton, (pressed || retrying) && styles.pressed]}>
+                      <Text style={styles.retryLabel}>{retrying ? 'Trying again…' : 'Try again'}</Text>
+                    </Pressable>
+                  </View>
+                )}
+                {teams.map((team) => (
+                  <Pressable
+                    key={team.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Open ${team.name}`}
+                    onPress={() => enterTeam(team.id)}
+                    style={({ pressed }) => [styles.teamButton, pressed && styles.pressed]}>
+                    <Text style={styles.teamLabel}>{team.name}</Text>
+                    <Text aria-hidden style={styles.arrow}>→</Text>
                   </Pressable>
-                </View>
-              )}
-              {status === 'ready' && !teams.length && <Text style={styles.empty}>You’re not on any teams yet.</Text>}
-              {teams.map((team) => (
-                <Pressable
-                  key={team.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Open ${team.name}`}
-                  onPress={() => enterTeam(team.id)}
-                  style={({ pressed }) => [styles.teamButton, pressed && styles.pressed]}>
-                  <Text style={styles.teamLabel}>{team.name}</Text>
-                  <Text aria-hidden style={styles.arrow}>→</Text>
-                </Pressable>
-              ))}
-            </View>
-            <Text style={styles.divider}>or</Text>
+                ))}
+              </View>
+            )}
+            {noTeams ? <View style={styles.noTeamsGap} /> : <Text style={styles.divider}>or</Text>}
             <Pressable accessibilityRole="button" onPress={() => setCreating(true)} style={({ pressed }) => [styles.createButton, pressed && styles.pressed]}>
               <Text style={styles.createLabel}>Create team</Text>
             </Pressable>
@@ -171,7 +181,8 @@ const styles = StyleSheet.create({
   invalid: { borderColor: '#C93838' },
   error: { color: '#C93838', fontSize: 13 },
   cancelButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  empty: { fontSize: 16, lineHeight: 22, color: '#999999', textAlign: 'center' },
+  mirrored: { transform: [{ scaleX: -1 }] },
+  noTeamsGap: { height: 22 }, // 42 from the description to the button
   errorBox: { gap: 8, padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#F5C2C2', backgroundColor: '#FFF5F5' },
   errorText: { fontSize: 14, lineHeight: 20, color: '#C93838' },
   retryButton: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
