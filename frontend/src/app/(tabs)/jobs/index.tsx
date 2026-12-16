@@ -6,6 +6,7 @@ import { Text, TextInput } from '@/components/typography';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useJobs } from '@/context/jobs';
+import { useCanManageTeam } from '@/context/teams';
 
 import { Fonts } from '@/constants/fonts';
 
@@ -15,6 +16,7 @@ const searchIcon = require('@/assets/images/MagnifyingGlassIcon.svg');
 
 export default function JobsScreen() {
   const { jobs, status, error, refresh } = useJobs();
+  const canManage = useCanManageTeam();
   const [search, setSearch] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const query = search.trim().toLocaleLowerCase();
@@ -32,7 +34,7 @@ export default function JobsScreen() {
   if (status === 'loading') emptyState = <ActivityIndicator accessibilityLabel="Loading jobs" color="#171717" style={styles.loading} />;
   else if (status === 'error') emptyState = undefined; // error banner already shows it
   else if (query) emptyState = <Text style={styles.emptyText}>No jobs found.</Text>;
-  else emptyState = <Text style={styles.emptyText}>No jobs yet. Create one to get started.</Text>;
+  else emptyState = <Text style={styles.emptyText}>{canManage ? 'No jobs yet. Create one to get started.' : 'No jobs yet.'}</Text>;
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
@@ -52,13 +54,13 @@ export default function JobsScreen() {
               <Text style={styles.description}>Job templates for scheduling appointments</Text>
             </View>
 
-            <Pressable
+            {canManage && <Pressable
               accessibilityRole="button"
               onPress={() => router.push('/jobs/create')}
               style={({ pressed }) => [styles.createButton, pressed && styles.pressed]}>
               <Image source={suitcaseIcon} tintColor="#FFFFFF" style={styles.createIcon} />
               <Text style={styles.createLabel}>Create job</Text>
-            </Pressable>
+            </Pressable>}
 
             <View style={styles.searchField}>
               <Image source={searchIcon} style={styles.searchIcon} />
@@ -102,13 +104,13 @@ export default function JobsScreen() {
                 <Text style={styles.jobDescription}>{[item.duration, item.category].filter(Boolean).join(' · ')}</Text>
               </View>
             </Pressable>
-            <Pressable
+            {canManage && <Pressable
               accessibilityRole="button"
               accessibilityLabel={`More options for ${item.title}`}
               onPress={() => router.push({ pathname: '/jobs/[id]', params: { id: item.id, options: 'true' } })}
               style={({ pressed }) => [styles.moreButton, pressed && styles.pressed]}>
               <Image source={moreIcon} tintColor="#000000" style={styles.moreIcon} />
-            </Pressable>
+            </Pressable>}
           </View>
         )}
       />

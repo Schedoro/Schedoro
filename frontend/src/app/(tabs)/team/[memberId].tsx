@@ -17,7 +17,7 @@ export default function TeamMemberProfileRoute() {
   const [removing, setRemoving] = useState<TeamMember>();
   const member = members.find((item) => item.id === memberId) ?? removing;
 
-  if (member && member.userId === userId) return <Redirect href="/more/profile" />; // your own details live on the profile screen
+  if (member && member.userId === userId) return <Redirect href={{ pathname: '/more/profile', params: { from: 'team' } }} />; // your own details live on the profile screen
   if (member) return <MemberDetailsScreen key={member.id} member={member} onRemoving={setRemoving} />;
   if (status === 'loading') return (
     <View style={styles.empty}>

@@ -79,14 +79,120 @@ function PlusIcon({ color = '#000000' }: { color?: string }) {
   );
 }
 
-type Draft = { days: string[]; start: string; end: string };
+type Range = { start: string; end: string };
+// the edit view's state: each picked day with its own hours (a day can have more than one range)
+type Draft = Record<string, Range[]>;
+
+const toDraft = (windows: WorkHours[]): Draft => {
+  const draft: Draft = {};
+  for (const w of sortWindows(windows)) (draft[w.day] ??= []).push({ start: w.start, end: w.end });
+  return draft;
+};
+
+const fromDraft = (draft: Draft): WorkHours[] =>
+  sortWindows(weekdays.flatMap((day) => (draft[day] ?? []).map((r) => ({ day, ...r }))));
+
+// returns a message for the first day with a backwards or overlapping range
+function draftError(draft: Draft) {
+  for (const day of weekdays) {
+    const ranges = [...(draft[day] ?? [])].sort((a, b) => a.start.localeCompare(b.start));
+    if (ranges.some((r) => r.start >= r.end)) return `On ${dayNames[day]}, the end time has to be after the start time.`;
+    if (ranges.some((r, i) => i > 0 && r.start < ranges[i - 1].end)) return `The times on ${dayNames[day]} overlap.`;
+  }
+  return '';
+}
+
+function step(time: string, by: number) {
+  return times[times.indexOf(time) + by] ?? time;
+}
+
+function TimeStepper({ label, value, onChange }: { label: string; value: string; onChange: (time: string) => void }) {
+  return (
+    <View style={styles.stepperRow}>
+      <Text style={styles.formLabel}>{label}</Text>
+      <View style={styles.stepper}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`${label} 30 minutes earlier`} disabled={value === times[0]} onPress={() => onChange(step(value, -1))} style={styles.stepButton}>
+          <MinusIcon />
+        </Pressable>
+        <Text accessibilityLiveRegion="polite" style={styles.stepValue}>{formatTime(value)}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={`${label} 30 minutes later`} disabled={value === times[times.length - 1]} onPress={() => onChange(step(value, 1))} style={styles.stepButton}>
+          <PlusIcon />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+// pick days, each with its own hours. starts from the current windows, so editing shows what's already there
+function DraftEditor({ draft, onChange }: { draft: Draft; onChange: (draft: Draft) => void }) {
+  // a newly picked day copies the last picked day's hours, so setting the same hours everywhere is quick
+  const lastRanges = () => [...weekdays].reverse().map((d) => draft[d]).find((r) => r?.length);
+
+  function toggleDay(day: string) {
+    const next = { ...draft };
+    if (next[day]?.length) delete next[day];
+    else next[day] = (lastRanges() ?? [{ start: '09:00', end: '17:00' }]).map((r) => ({ ...r }));
+    onChange(next);
+  }
+
+  function setRange(day: string, index: number, range: Range) {
+    onChange({ ...draft, [day]: draft[day].map((r, i) => (i === index ? range : r)) });
+  }
+
+  function addRange(day: string) {
+    const last = draft[day][draft[day].length - 1];
+    const start = last.end < times[times.length - 2] ? step(last.end, 1) : last.end;
+    onChange({ ...draft, [day]: [...draft[day], { start, end: step(start, 2) }] });
+  }
+
+  function removeRange(day: string, index: number) {
+    onChange({ ...draft, [day]: draft[day].filter((_, i) => i !== index) });
+  }
+
+  return (
+    <View style={styles.days}>
+      {weekdays.map((day) => {
+        const ranges = draft[day] ?? [];
+        const on = ranges.length > 0;
+        return (
+          <View key={day} style={[styles.dayBlock, on && styles.dayBlockOn]}>
+            <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => toggleDay(day)} style={styles.dayToggle}>
+              <View style={[styles.checkbox, on && styles.checkboxOn]}>{on && <View style={styles.checkmark} />}</View>
+              <Text style={[styles.dayName, on && styles.dayNameOn]}>{dayNames[day]}</Text>
+            </Pressable>
+            {ranges.map((range, i) => (
+              <View key={i} style={styles.range}>
+                {ranges.length > 1 && (
+                  <View style={styles.rangeHeader}>
+                    <Text style={styles.formLabel}>Time {i + 1}</Text>
+                    <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${dayNames[day]} time ${i + 1}`} onPress={() => removeRange(day, i)} hitSlop={10}>
+                      <Text style={styles.link}>Remove</Text>
+                    </Pressable>
+                  </View>
+                )}
+                <TimeStepper label="From" value={range.start} onChange={(start) => setRange(day, i, { ...range, start })} />
+                <TimeStepper label="To" value={range.end} onChange={(end) => setRange(day, i, { ...range, end })} />
+              </View>
+            ))}
+            {on && (
+              <Pressable accessibilityRole="button" accessibilityLabel={`Add another time on ${dayNames[day]}`} onPress={() => addRange(day)} hitSlop={6}>
+                <Text style={styles.link}>+ Add another time</Text>
+              </Pressable>
+            )}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
 
 function AvailabilityEditor({ initial, description = 'Fill out your availability windows', onSave, onClose }: {
   initial: WorkHours[]; description?: string; onSave: FieldProps['onSave']; onClose: () => void;
 }) {
   const [windows, setWindows] = useState(() => sortWindows(initial));
-  const [adding, setAdding] = useState<Draft | null>(null);
-  const [addError, setAddError] = useState('');
+  // null shows the list, a draft shows the day-by-day editor
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draftMessage, setDraftMessage] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(true);
@@ -102,25 +208,14 @@ function AvailabilityEditor({ initial, description = 'Fill out your availability
     setError('');
   }
 
-  function addWindows() {
-    if (!adding) return;
-    if (!adding.days.length) return setAddError('Pick at least one day.');
-    if (adding.start >= adding.end) return setAddError('The end time has to be after the start time.');
-    const clash = adding.days.find((day) => windows.some((w) => w.day === day && adding.start < w.end && w.start < adding.end));
-    if (clash) return setAddError(`That overlaps a ${dayNames[clash]} window. Remove that one first.`);
-    setWindows((current) => sortWindows([...current, ...adding.days.map((day) => ({ day, start: adding.start, end: adding.end }))]));
-    setAdding(null);
-    setAddError('');
+  function applyDraft() {
+    if (!draft) return;
+    const message = draftError(draft);
+    if (message) return setDraftMessage(message);
+    setWindows(fromDraft(draft));
+    setDraft(null);
+    setDraftMessage('');
     setError('');
-  }
-
-  function shiftTime(key: 'start' | 'end', step: number) {
-    setAdding((current) => {
-      if (!current) return current;
-      const next = times[times.indexOf(current[key]) + step];
-      return next ? { ...current, [key]: next } : current;
-    });
-    setAddError('');
   }
 
   async function save() {
@@ -149,88 +244,63 @@ function AvailabilityEditor({ initial, description = 'Fill out your availability
                 </View>
               </Pressable>
             </View>
-            <Text style={styles.description}>{description}</Text>
+            <Text style={styles.description}>{draft ? 'Pick your days and set the hours for each one' : description}</Text>
 
             <ScrollView style={styles.list} contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
-              {windows.map((w) => (
-                <View key={`${w.day}-${w.start}`} style={styles.row}>
-                  <Text style={styles.rowText}>
-                    <Text style={styles.rowDay}>{dayNames[w.day]}:</Text> {formatTime(w.start)} - {formatTime(w.end, true)}
-                  </Text>
-                  <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${describeWindow(w)}`} disabled={saving} onPress={() => remove(w)} hitSlop={12} style={styles.rowIcon}>
-                    <MinusIcon />
-                  </Pressable>
-                </View>
-              ))}
-
-              {adding ? (
-                <View style={styles.addForm}>
-                  <Text style={styles.formLabel}>Days</Text>
-                  <View style={styles.days}>
-                    {weekdays.map((day) => {
-                      const on = adding.days.includes(day);
-                      return (
-                        <Pressable
-                          key={day}
-                          accessibilityRole="checkbox"
-                          accessibilityLabel={dayNames[day]}
-                          accessibilityState={{ checked: on }}
-                          onPress={() => { setAdding({ ...adding, days: on ? adding.days.filter((d) => d !== day) : [...adding.days, day] }); setAddError(''); }}
-                          style={[styles.dayChip, on && styles.dayChipOn]}>
-                          <Text style={[styles.dayLabel, on && styles.dayLabelOn]}>{day}</Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                  {(['start', 'end'] as const).map((key) => (
-                    <View key={key} style={styles.stepperRow}>
-                      <Text style={styles.formLabel}>{key === 'start' ? 'From' : 'To'}</Text>
-                      <View style={styles.stepper}>
-                        <Pressable accessibilityRole="button" accessibilityLabel={`${key === 'start' ? 'Start' : 'End'} 30 minutes earlier`} disabled={adding[key] === times[0]} onPress={() => shiftTime(key, -1)} style={styles.stepButton}>
-                          <MinusIcon />
-                        </Pressable>
-                        <Text accessibilityLiveRegion="polite" style={styles.stepValue}>{formatTime(adding[key])}</Text>
-                        <Pressable accessibilityRole="button" accessibilityLabel={`${key === 'start' ? 'Start' : 'End'} 30 minutes later`} disabled={adding[key] === times[times.length - 1]} onPress={() => shiftTime(key, 1)} style={styles.stepButton}>
-                          <PlusIcon />
-                        </Pressable>
-                      </View>
+              {draft ? (
+                <DraftEditor draft={draft} onChange={(next) => { setDraft(next); setDraftMessage(''); }} />
+              ) : (
+                <>
+                  {windows.map((w) => (
+                    <View key={`${w.day}-${w.start}`} style={styles.row}>
+                      <Text style={styles.rowText}>
+                        <Text style={styles.rowDay}>{dayNames[w.day]}:</Text> {formatTime(w.start)} - {formatTime(w.end, true)}
+                      </Text>
+                      <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${describeWindow(w)}`} disabled={saving} onPress={() => remove(w)} hitSlop={12} style={styles.rowIcon}>
+                        <MinusIcon />
+                      </Pressable>
                     </View>
                   ))}
-                  {addError ? <Text accessibilityRole="alert" style={styles.error}>{addError}</Text> : null}
-                  <View style={styles.formActions}>
-                    <Pressable accessibilityRole="button" onPress={() => { setAdding(null); setAddError(''); }} style={({ pressed }) => [styles.button, styles.outlined, pressed && styles.pressed]}>
-                      <Text style={styles.buttonLabel}>Cancel</Text>
-                    </Pressable>
-                    <Pressable accessibilityRole="button" onPress={addWindows} style={({ pressed }) => [styles.button, styles.dark, pressed && styles.pressed]}>
-                      <Text style={[styles.buttonLabel, styles.lightLabel]}>Add</Text>
-                    </Pressable>
-                  </View>
-                </View>
-              ) : (
-                <Pressable accessibilityRole="button" accessibilityLabel="Add availability" disabled={saving} onPress={() => setAdding({ days: [], start: '09:00', end: '17:00' })} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-                  <Text style={[styles.rowText, styles.placeholder]}>Add availability</Text>
-                  <View style={styles.rowIcon}>
-                    <PlusIcon color="#999999" />
-                  </View>
-                </Pressable>
+                  {/* opens the editor with what's already set, so it says Edit once there's something to edit */}
+                  <Pressable accessibilityRole="button" disabled={saving} onPress={() => setDraft(toDraft(windows))} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+                    <Text style={[styles.rowText, styles.placeholder]}>{windows.length ? 'Edit availability' : 'Add availability'}</Text>
+                    <View style={styles.rowIcon}>
+                      {windows.length
+                        ? <Image source={require('@/assets/images/PencilIcon.svg')} tintColor="#999999" style={styles.pencil} />
+                        : <PlusIcon color="#999999" />}
+                    </View>
+                  </Pressable>
+                </>
               )}
             </ScrollView>
 
+            {draftMessage ? <Text accessibilityRole="alert" style={styles.error}>{draftMessage}</Text> : null}
             {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-            <View style={styles.footer}>
-              <Pressable accessibilityRole="button" disabled={saving} onPress={close} style={({ pressed }) => [styles.button, styles.outlined, pressed && styles.pressed]}>
-                <Text style={styles.buttonLabel}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ disabled: !changed || saving, busy: saving }}
-                disabled={!changed || saving}
-                onPress={save}
-                style={({ pressed }) => [styles.button, changed ? styles.dark : styles.disabled, pressed && styles.pressed]}>
-                {saving && <ActivityIndicator size="small" color="#FAFAFA" />}
-                <Text style={[styles.buttonLabel, styles.lightLabel]}>{saving ? 'Saving…' : 'Save'}</Text>
-              </Pressable>
-            </View>
+            {draft ? (
+              <View style={styles.footer}>
+                <Pressable accessibilityRole="button" onPress={() => { setDraft(null); setDraftMessage(''); }} style={({ pressed }) => [styles.button, styles.outlined, pressed && styles.pressed]}>
+                  <Text style={styles.buttonLabel}>Back</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" onPress={applyDraft} style={({ pressed }) => [styles.button, styles.dark, pressed && styles.pressed]}>
+                  <Text style={[styles.buttonLabel, styles.lightLabel]}>Done</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <View style={styles.footer}>
+                <Pressable accessibilityRole="button" disabled={saving} onPress={close} style={({ pressed }) => [styles.button, styles.outlined, pressed && styles.pressed]}>
+                  <Text style={styles.buttonLabel}>Cancel</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: !changed || saving, busy: saving }}
+                  disabled={!changed || saving}
+                  onPress={save}
+                  style={({ pressed }) => [styles.button, changed ? styles.dark : styles.disabled, pressed && styles.pressed]}>
+                  {saving && <ActivityIndicator size="small" color="#FAFAFA" />}
+                  <Text style={[styles.buttonLabel, styles.lightLabel]}>{saving ? 'Saving…' : 'Save'}</Text>
+                </Pressable>
+              </View>
+            )}
           </Animated.View>
         </SafeAreaView>
       </View>
@@ -265,18 +335,24 @@ const styles = StyleSheet.create({
   icon: { width: 14, height: 14, alignItems: 'center', justifyContent: 'center' },
   iconLine: { position: 'absolute', width: 14, height: 1.5, borderRadius: 1 },
   iconLineVertical: { transform: [{ rotate: '90deg' }] },
-  addForm: { gap: 10, borderWidth: 1, borderColor: '#5E5EFD', borderRadius: 8, padding: 12 },
   formLabel: { fontSize: 14, lineHeight: 20, color: '#505050' },
-  days: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  dayChip: { minWidth: 44, minHeight: 36, paddingHorizontal: 8, borderRadius: 18, borderWidth: 1, borderColor: '#E5E5E5', alignItems: 'center', justifyContent: 'center' },
-  dayChipOn: { borderColor: '#5E5EFD', backgroundColor: '#F5F5FF' },
-  dayLabel: { fontSize: 14, color: '#171717' },
-  dayLabelOn: { color: '#5E5EFD' },
+  days: { gap: 6 },
+  dayBlock: { gap: 8, borderWidth: 1, borderColor: '#E5E5E5', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10 },
+  dayBlockOn: { borderColor: '#5E5EFD' },
+  dayToggle: { minHeight: 24, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  checkbox: { width: 18, height: 18, borderRadius: 4, borderWidth: 1.5, borderColor: '#999999', alignItems: 'center', justifyContent: 'center' },
+  checkboxOn: { borderColor: '#5E5EFD', backgroundColor: '#5E5EFD' },
+  checkmark: { width: 9, height: 5, borderLeftWidth: 2, borderBottomWidth: 2, borderColor: '#FFFFFF', transform: [{ rotate: '-45deg' }], marginTop: -2 },
+  dayName: { fontSize: 15, lineHeight: 20, color: '#505050' },
+  dayNameOn: { color: '#000000', fontFamily: Fonts.bold },
+  range: { gap: 6 },
+  rangeHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  link: { fontSize: 14, lineHeight: 20, color: '#5E5EFD' },
+  pencil: { width: 14, height: 14 },
   stepperRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  stepButton: { width: 44, height: 40, borderRadius: 8, borderWidth: 1, borderColor: '#E5E5E5', alignItems: 'center', justifyContent: 'center' },
-  stepValue: { minWidth: 92, textAlign: 'center', fontSize: 15, color: '#000000' },
-  formActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
+  stepButton: { width: 36, height: 36, borderRadius: 8, borderWidth: 1, borderColor: '#E5E5E5', alignItems: 'center', justifyContent: 'center' },
+  stepValue: { minWidth: 84, textAlign: 'center', fontSize: 15, color: '#000000' },
   footer: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 24 },
   button: { minHeight: 44, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 8, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
   outlined: { borderWidth: 1, borderColor: '#E5E5E5', backgroundColor: '#FFFFFF' },

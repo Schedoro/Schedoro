@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useAuth } from '@clerk/expo';
-import { type Href, router } from 'expo-router';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/components/typography';
@@ -20,10 +20,10 @@ import { Fonts } from '@/constants/fonts';
 const roleLabels = { owner: 'Owner', manager: 'Manager', worker: 'Worker' } as const;
 type Sheet = 'role' | 'remove' | 'remind-availability' | 'remind-skills' | null;
 
-// backTo is where the arrow goes when there's no history, profile passes '/more'
-type Props = { member: TeamMember; onRemoving?: (member?: TeamMember) => void; backTo?: Href };
+// onBack lets the profile decide where its arrow goes, members default to the team list
+type Props = { member: TeamMember; onRemoving?: (member?: TeamMember) => void; onBack?: () => void };
 
-export default function MemberDetailsScreen({ member, onRemoving, backTo = '/team' }: Props) {
+export default function MemberDetailsScreen({ member, onRemoving, onBack }: Props) {
   const { userId } = useAuth();
   const { saveName: saveAccountName } = useProfile();
   const { updateMember, removeMember, refresh: refreshMembers } = useMembers();
@@ -81,9 +81,11 @@ export default function MemberDetailsScreen({ member, onRemoving, backTo = '/tea
     }
   }
 
+  // back to the team list, not router.back(): that follows the app's history,
+  // so after switching tabs it could land on another tab's screen, like an appointment
   function goBack() {
-    if (router.canGoBack()) router.back();
-    else router.replace(backTo);
+    if (onBack) onBack();
+    else router.dismissTo('/team');
   }
 
   function openSheet(value: Sheet) {

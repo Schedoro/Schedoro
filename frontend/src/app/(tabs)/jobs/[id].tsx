@@ -10,6 +10,7 @@ import { describeWindow, sortWindows } from '@/components/availability-editor';
 import JobNotFound, { JobLoading } from '@/components/job-not-found';
 import JobSelectionSheet from '@/components/job-selection-sheet';
 import { errorMessage, type Job, useJobs } from '@/context/jobs';
+import { useCanManageTeam } from '@/context/teams';
 
 import { Fonts } from '@/constants/fonts';
 
@@ -30,7 +31,9 @@ function formatDuration(value: string) {
 export default function JobDetailsScreen() {
   const { id, options } = useLocalSearchParams<{ id: string; options?: string }>();
   const { jobs, status, error, deleteJob } = useJobs();
-  const [sheet, setSheet] = useState<'options' | 'delete' | null>(options === 'true' ? 'options' : null);
+  // workers only view jobs, so no options, edit or delete for them
+  const canManage = useCanManageTeam();
+  const [sheet, setSheet] = useState<'options' | 'delete' | null>(options === 'true' && canManage ? 'options' : null);
   // keeps the job on screen while deleting, otherwise "Job not found" flashes before going back
   const [deleting, setDeleting] = useState<Job | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -89,9 +92,9 @@ export default function JobDetailsScreen() {
               <Text style={styles.jobName}>{job.title}</Text>
               <Text style={styles.subtitle}>{[job.duration, job.category].filter(Boolean).join(' · ')}</Text>
             </View>
-            <Pressable accessibilityRole="button" accessibilityLabel="More job options" onPress={() => setSheet('options')} style={styles.moreButton}>
+            {canManage && <Pressable accessibilityRole="button" accessibilityLabel="More job options" onPress={() => setSheet('options')} style={styles.moreButton}>
               <Image source={require('@/assets/images/tabIcons/DotsThreeIcon.svg')} tintColor="#000000" style={styles.moreIcon} />
-            </Pressable>
+            </Pressable>}
           </View>
 
           <View style={styles.details}>
@@ -102,7 +105,7 @@ export default function JobDetailsScreen() {
             <Detail label="Availability" value={sortWindows(job.availability).map(describeWindow).join('\n')} />
           </View>
 
-          <View style={styles.actions}>
+          {canManage && <View style={styles.actions}>
             <Pressable accessibilityRole="button" onPress={() => setSheet('delete')} style={({ pressed }) => [styles.actionButton, styles.deleteButton, pressed && styles.pressed]}>
               <Image source={require('@/assets/images/TrashIcon.svg')} tintColor="#F53238" style={styles.actionIcon} />
               <Text style={[styles.actionLabel, styles.deleteLabel]}>Delete</Text>
@@ -111,14 +114,14 @@ export default function JobDetailsScreen() {
               <Image source={require('@/assets/images/PencilIcon.svg')} tintColor="#FFFFFF" style={styles.actionIcon} />
               <Text style={[styles.actionLabel, styles.editLabel]}>Edit</Text>
             </Pressable>
-          </View>
+          </View>}
         </View>
       </ScrollView>
 
-      {sheet === 'options' && (
+      {canManage && sheet === 'options' && (
         <JobSelectionSheet title="Job options" options={['Edit job', 'Delete job']} onClose={() => setSheet(null)} onSelect={(value) => value === 'Edit job' ? editJob() : setSheet('delete')} />
       )}
-      {sheet === 'delete' && (
+      {canManage && sheet === 'delete' && (
         <JobSelectionSheet title="Delete job?" onClose={closeSheet}>
           <Text style={styles.value}>Delete “{job.title}” from your job templates?</Text>
           {deleteError && <Text accessibilityRole="alert" style={styles.errorText}>{deleteError}</Text>}

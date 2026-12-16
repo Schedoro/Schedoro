@@ -116,6 +116,14 @@ export function TeamsProvider({ children }: { children: ReactNode }) {
   );
 }
 
+// owners and managers run the team, workers only view jobs and the schedule.
+// the server checks this too, this just hides buttons that would fail
+export function useCanManageTeam() {
+  const { selectedTeam, teams } = useTeams();
+  const role = (selectedTeam ?? teams[0])?.myRole;
+  return role === 'owner' || role === 'manager';
+}
+
 export function useTeams() {
   const context = useContext(TeamsContext);
   if (!context) throw new Error('useTeams must be used within TeamsProvider');

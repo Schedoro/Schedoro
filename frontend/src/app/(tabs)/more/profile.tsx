@@ -1,5 +1,5 @@
 import { useAuth } from '@clerk/expo';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/components/typography';
@@ -21,12 +21,16 @@ export default function ProfileScreen() {
   const { members, status } = useMembers();
   const me = members.find((member) => member.userId === userId);
 
-  if (me) return <MemberDetailsScreen key={me.id} member={me} backTo="/more" />;
-  return <AccountOnly loading={status === 'loading'} />;
+  // profile lives in the More tab, but it's also opened by tapping yourself on the Team list
+  const { from } = useLocalSearchParams<{ from?: string }>();
+  const goBack = () => router.navigate(from === 'team' ? '/team' : '/more');
+
+  if (me) return <MemberDetailsScreen key={me.id} member={me} onBack={goBack} />;
+  return <AccountOnly loading={status === 'loading'} onBack={goBack} />;
 }
 
 // before your team record loads (or with no team picked) you can still change your name
-function AccountOnly({ loading }: { loading: boolean }) {
+function AccountOnly({ loading, onBack }: { loading: boolean; onBack: () => void }) {
   const { profile, saveName } = useProfile();
   const { refresh: refreshTeams } = useTeams();
   const [name, setName] = useState(profile.fullName);
@@ -56,17 +60,13 @@ function AccountOnly({ loading }: { loading: boolean }) {
     }
   }
 
-  function goBack() {
-    if (router.canGoBack()) router.back();
-    else router.replace('/more');
-  }
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={styles.header}>
           <View style={styles.titleRow}>
-            <BackButton onPress={goBack} />
+            <BackButton onPress={onBack} />
             <Text accessibilityRole="header" style={styles.title}>{profile.fullName || 'Profile'}</Text>
           </View>
           <Text style={styles.email}>{profile.email}</Text>

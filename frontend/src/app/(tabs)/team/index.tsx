@@ -92,7 +92,7 @@ export default function TeamScreen() {
               </View>
               <View style={styles.members}>
                 {members.map((member) => member.userId === userId ? (
-                  <TeamMemberRow key={member.id} member={currentUserColors} name={profile.fullName || member.fullName || 'You'} onPress={() => router.navigate('/more/profile')} />
+                  <TeamMemberRow key={member.id} member={currentUserColors} name={profile.fullName || member.fullName || 'You'} onPress={() => router.navigate({ pathname: '/more/profile', params: { from: 'team' } })} />
                 ) : (
                   <TeamMemberRow
                     key={member.id}

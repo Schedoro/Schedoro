@@ -7,6 +7,7 @@ import { Text } from '@/components/typography';
  
 import { Icon, icons } from '@/components/schedule/icons';
 import { errorMessage, useJobs } from '@/context/jobs';
+import { useCanManageTeam } from '@/context/teams';
 import {
   type Appointment,
   type AppointmentStatus,
@@ -36,6 +37,8 @@ function weekOf(day: Date) {
 export default function ScheduleScreen() {
   const router = useRouter();
   const { jobs } = useJobs();
+  // workers only view the schedule, so no + button or create buttons for them
+  const canManage = useCanManageTeam();
   const { getAppointments } = useAppointmentApi();
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -138,10 +141,12 @@ export default function ScheduleScreen() {
             <View style={styles.emptyText}>
               <Text style={styles.emptyTitle}>No appointments today</Text>
               <Text style={styles.emptyBody}>
-                Generate an optimized schedule with AI using your jobs, workers, and constraints.
+                {canManage
+                  ? 'Generate an optimized schedule with AI using your jobs, workers, and constraints.'
+                  : 'Nothing is scheduled for this day yet.'}
               </Text>
             </View>
-            <View style={styles.emptyButtons}>
+            {canManage && <View style={styles.emptyButtons}>
               <Button
                 icon={icons.magicWand}
                 label="Generate schedule"
@@ -149,12 +154,12 @@ export default function ScheduleScreen() {
                 onPress={() => router.push('/schedule/generate')}
               />
               <Button icon={icons.plusSmall} label="Add appointment" onPress={() => router.push({ pathname: '/schedule/create', params: { date: dateString } })} />
-            </View>
+            </View>}
           </View>
         )}
       </ScrollView>
  
-      {today.length > 0 ? (
+      {canManage && today.length > 0 ? (
         <Pressable accessibilityRole="button" accessibilityLabel="Schedule actions" onPress={() => setActionsVisible(true)} style={styles.fab}>
           <Icon xml={icons.plus} size={20} />
         </Pressable>
