@@ -1,6 +1,8 @@
+import { useSSO } from '@clerk/expo/experimental';
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
-import { type ReactNode, useEffect, useState } from 'react';
+import * as WebBrowser from 'expo-web-browser';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
@@ -17,6 +19,9 @@ import Svg, { Path } from 'react-native-svg';
 
 import { Text, TextInput } from '@/components/typography';
 import { Fonts } from '@/constants/fonts';
+
+// closes the google popup when the app runs on web, does nothing on phones
+WebBrowser.maybeCompleteAuthSession();
 
 const RESEND_COOLDOWN_SECONDS = 30;
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -42,7 +47,10 @@ export function errorText(error: unknown): string | undefined {
 
 // Shows Clerk's real error in the Metro terminal while developing.
 export function logClerkError(label: string, error: unknown) {
-  if (__DEV__) console.warn(`Clerk ${label} failed:`, JSON.stringify(error, null, 2));
+  if (!__DEV__) return;
+  // plain Errors stringify to {}, so print their message instead
+  const detail = error instanceof Error && !errorCode(error) ? `${error.name}: ${error.message}` : JSON.stringify(error, null, 2);
+  console.warn(`Clerk ${label} failed:`, detail);
 }
 
 export function codeErrorMessage(error: unknown) {
@@ -251,17 +259,44 @@ export function PrimaryButton({ label, busy, onPress }: { label: string; busy: b
   );
 }
 
-export function GoogleButton({ disabled, onPress }: { disabled: boolean; onPress: () => void }) {
+export function GoogleButton({ disabled, busy = false, onPress }: { disabled: boolean; busy?: boolean; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ busy, disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [authStyles.googleButton, pressed && authStyles.pressed]}>
-      <GoogleIcon />
+      style={({ pressed }) => [authStyles.googleButton, (pressed || busy) && authStyles.pressed]}>
+      {busy ? <ActivityIndicator color="#505050" /> : <GoogleIcon />}
       <Text style={authStyles.googleLabel}>Continue with Google</Text>
     </Pressable>
   );
+}
+
+/**
+ * Google sign-in for both auth screens. It signs in an existing account or makes a new one,
+ * then switches to the new session, so the root layout's guard moves on to /teams by itself.
+ * Resolves to an error message to show, or null (signed in, or the person closed the browser).
+ */
+export function useGoogleSignIn() {
+  const { startSSOFlow } = useSSO();
+
+  return useCallback(async () => {
+    try {
+      const { createdSessionId, signIn, signUp, authSessionResult } = await startSSOFlow({ strategy: 'oauth_google' });
+      // closed the browser or tapped cancel, nothing to report
+      if (authSessionResult?.type !== 'success') return null;
+      if (createdSessionId || signIn?.existingSession) return null;
+      // clerk wants something google didn't give it (like a field the dashboard marks required)
+      logClerkError(`google sign-in (sign-in ${signIn?.status}, sign-up ${signUp?.status})`, signUp?.missingFields);
+      return 'We couldn’t finish signing you in with Google. Try your email instead.';
+    } catch (e) {
+      logClerkError('google sign-in', e);
+      return errorCode(e) === 'too_many_requests'
+        ? 'Too many requests. Wait a minute and try again.'
+        : 'Google sign-in didn’t work. Check your connection and try again.';
+    }
+  }, [startSSOFlow]);
 }
 
 export const authStyles = StyleSheet.create({

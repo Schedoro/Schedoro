@@ -12,6 +12,7 @@ import {
   errorCode,
   errorText,
   GoogleButton,
+  useGoogleSignIn,
   logClerkError,
   PasscodeStep,
   PrimaryButton,
@@ -44,6 +45,8 @@ export default function SignUpScreen() {
   const [step, setStep] = useState<'details' | 'passcode'>('details');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const signInWithGoogle = useGoogleSignIn();
   const { signUp } = useSignUp();
   const lastNameInput = useRef<InputRef>(null);
   const emailInput = useRef<InputRef>(null);
@@ -59,7 +62,7 @@ export default function SignUpScreen() {
   }
 
   async function createAccount() {
-    if (busy) return;
+    if (busy || googleBusy) return;
     Keyboard.dismiss();
     if (!EMAIL_PATTERN.test(address)) {
       setError('Enter a valid email address.');
@@ -119,9 +122,14 @@ export default function SignUpScreen() {
     return sendErrorMessage(resendError);
   }
 
-  function continueWithGoogle() {
-    // TODO: wire up Clerk's Google sign-in once it's enabled in the Clerk dashboard.
-    setError('Google sign-in isn’t set up yet. Use your email for now.');
+  async function continueWithGoogle() {
+    if (busy || googleBusy) return;
+    Keyboard.dismiss();
+    setGoogleBusy(true);
+    setError('');
+    const message = await signInWithGoogle();
+    setGoogleBusy(false);
+    if (message) setError(message);
   }
 
   return (
@@ -137,7 +145,7 @@ export default function SignUpScreen() {
         <>
           <Text accessibilityRole="header" style={authStyles.title}>Create your account</Text>
 
-          <GoogleButton disabled={busy} onPress={continueWithGoogle} />
+          <GoogleButton disabled={busy || googleBusy} busy={googleBusy} onPress={continueWithGoogle} />
 
           <Text style={authStyles.divider}>or</Text>
 

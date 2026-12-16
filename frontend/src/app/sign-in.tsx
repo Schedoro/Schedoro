@@ -10,6 +10,7 @@ import {
   EMAIL_PATTERN,
   errorCode,
   GoogleButton,
+  useGoogleSignIn,
   logClerkError,
   PasscodeStep,
   PrimaryButton,
@@ -22,6 +23,8 @@ export default function SignInScreen() {
   const [step, setStep] = useState<'email' | 'passcode'>('email');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const signInWithGoogle = useGoogleSignIn();
   const { signIn } = useSignIn();
   const address = email.trim().toLowerCase();
 
@@ -30,7 +33,7 @@ export default function SignInScreen() {
   }
 
   async function logIn() {
-    if (busy) return;
+    if (busy || googleBusy) return;
     Keyboard.dismiss();
     if (!EMAIL_PATTERN.test(address)) {
       setError('Enter a valid email address.');
@@ -77,9 +80,14 @@ export default function SignInScreen() {
     return sendErrorMessage(resendError);
   }
 
-  function continueWithGoogle() {
-    // TODO: wire up Clerk's Google sign-in once it's enabled in the Clerk dashboard.
-    setError('Google sign-in isn’t set up yet. Use your email for now.');
+  async function continueWithGoogle() {
+    if (busy || googleBusy) return;
+    Keyboard.dismiss();
+    setGoogleBusy(true);
+    setError('');
+    const message = await signInWithGoogle();
+    setGoogleBusy(false);
+    if (message) setError(message);
   }
 
   return (
@@ -95,7 +103,7 @@ export default function SignInScreen() {
         <>
           <Text accessibilityRole="header" style={authStyles.title}>Welcome Back!</Text>
 
-          <GoogleButton disabled={busy} onPress={continueWithGoogle} />
+          <GoogleButton disabled={busy || googleBusy} busy={googleBusy} onPress={continueWithGoogle} />
 
           <Text style={authStyles.divider}>or</Text>
 
